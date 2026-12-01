@@ -205,3 +205,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## Pilgrims' notes in the bus list and the flight list (Dec 1)
 - The pilgrim's notes (the «ملاحظات» box = health notes) now appear as a last column «ملاحظات» in the bus list (كشف الباص, PDF and Excel) and the flight list, only when at least one pilgrim of that list has a note, and only for roles that may see health notes (`pilgrims.health`: admin, registration, supervisor). Not added to the hotel lists (they go to outside parties), the Hay'a manifest (official template) or the internal rooming sheet.
+
+## More columns in the bus list Excel (Dec 1)
+- The Excel of the bus list (كشف الباص) now has, after the passport number: ملاحظات (only when allowed and present), الطعام (مع/بدون), الفندق (the pilgrim's priced Makkah hotel), نوع التسكين (room type, or بدون سكن), رقم الهاتف, الجنس, الوكيل, تاريخ نفاذ الجواز, تاريخ الميلاد, اللقب بالإنكليزي. The printed PDF of the bus list stays narrow (seat, names, passport, notes). The office room number is never in it.

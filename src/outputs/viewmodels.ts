@@ -2,6 +2,8 @@ import { db } from "@/server/db";
 import { getSetting } from "@/server/settings";
 import { fullNameAr, fullNameEn, tripleNameAr } from "@/server/pilgrims";
 import { formatDate } from "@/domain/dates";
+import { GENDER_LABELS } from "@/lib/labels";
+import type { RoomTypeKey } from "@/domain/rooming";
 
 export async function manifestData(tripId: string, busId: string) {
   const [company, trip, bus] = await Promise.all([
@@ -11,13 +13,22 @@ export async function manifestData(tripId: string, busId: string) {
   ]);
   const seats = await db.seatAssignment.findMany({
     where: { busId, booking: { status: "ACTIVE", deletedAt: null } },
-    include: { booking: { include: { pilgrim: true } } },
+    include: { booking: { include: { pilgrim: true, agent: true, tripHotel: { include: { hotel: true } } } } },
     orderBy: { seatNo: "asc" },
   });
-  const rows = seats.map((s) => ({
-    seat: s.seatNo!, nameAr: fullNameAr(s.booking.pilgrim), nameEn: fullNameEn(s.booking.pilgrim),
-    passportNo: s.booking.pilgrim.passportNo, notes: (s.booking.pilgrim.healthNotes ?? "").trim(),
-  }));
+  const rows = seats.map((s) => {
+    const b = s.booking, p = b.pilgrim;
+    return {
+      seat: s.seatNo!, nameAr: fullNameAr(p), nameEn: fullNameEn(p),
+      passportNo: p.passportNo, notes: (p.healthNotes ?? "").trim(),
+      // the extra columns of the Excel list
+      food: b.withFood ? "مع طعام" : "بدون طعام",
+      hotel: b.tripHotel ? b.tripHotel.hotel.localName ?? b.tripHotel.hotel.officialName : "",
+      housing: b.noHousing ? "بدون سكن" : b.roomType ? ROOM_TYPE_LABELS[b.roomType as RoomTypeKey] ?? "" : "",
+      phone: p.phone ?? "", gender: GENDER_LABELS[p.gender], agent: b.agent?.name ?? "",
+      passportExpiry: formatDate(p.passportExpiry), birth: formatDate(p.birthDate), surnameEn: p.enSurname,
+    };
+  });
   return { company, trip, bus, rows, title: `كشف الباص رقم ${bus.number}${bus.name ? ` — ${bus.name}` : ""}`, meta: joinMeta(tripMetaParts(trip)) };
 }
 
