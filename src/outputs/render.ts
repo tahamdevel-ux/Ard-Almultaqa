@@ -21,14 +21,17 @@ export async function renderManifest(tripId: string, busId: string, format: "pdf
   const rows = d.rows.map((r) => [r.seat, r.nameAr, r.nameEn, r.passportNo, ...(notes ? [r.notes] : [])]);
   const info = `<p>السائق: ${esc(d.bus.driverName ?? "")} <span class="ltr">${esc(d.bus.driverPhone ?? "")}</span> — الشركة: ${esc(d.bus.company ?? "")} — عدد الركاب: ${d.rows.length}</p>`;
   if (format === "xlsx") {
-    // the Excel list carries more columns than the printed one: notes (when allowed), food, hotel, housing, phone, gender, agent, passport expiry, birth date, English surname
-    const more: [string, number, (r: (typeof d.rows)[number]) => string][] = [
+    // the Excel list carries more columns than the printed one. Order: seat, Arabic name, name as in the passport, English surname,
+    // passport number, then notes (when allowed), food, hotel, housing, phone, gender, agent, passport expiry, birth date
+    type Row = (typeof d.rows)[number];
+    const cols: [string, number, (r: Row) => string | number][] = [
+      ["المقعد", 8, (r) => r.seat], ["الاسم بالعربي", 34, (r) => r.nameAr], ["Name (passport)", 34, (r) => r.nameEn], ["اللقب بالإنكليزي", 18, (r) => r.surnameEn], ["رقم الجواز", 16, (r) => r.passportNo],
+      ...(notes ? [["ملاحظات", 40, (r: Row) => r.notes] as [string, number, (r: Row) => string]] : []),
       ["الطعام", 12, (r) => r.food], ["الفندق", 22, (r) => r.hotel], ["نوع التسكين", 14, (r) => r.housing], ["رقم الهاتف", 16, (r) => r.phone], ["الجنس", 8, (r) => r.gender],
-      ["الوكيل", 20, (r) => r.agent], ["تاريخ نفاذ الجواز", 16, (r) => r.passportExpiry], ["تاريخ الميلاد", 14, (r) => r.birth], ["اللقب بالإنكليزي", 18, (r) => r.surnameEn],
+      ["الوكيل", 20, (r) => r.agent], ["تاريخ نفاذ الجواز", 16, (r) => r.passportExpiry], ["تاريخ الميلاد", 14, (r) => r.birth],
     ];
     return buildXlsx({ name: `باص ${d.bus.number}`, title: `${d.title} — ${d.meta}`, company: d.company as Company,
-      columns: [{ header: headers[0], width: 8 }, { header: headers[1], width: 34 }, { header: headers[2], width: 34 }, { header: headers[3], width: 16 }, ...(notes ? [{ header: headers[4], width: 40 }] : []), ...more.map(([header, width]) => ({ header, width }))],
-      rows: d.rows.map((r, i) => [...rows[i], ...more.map(([, , get]) => get(r))]) });
+      columns: cols.map(([header, width]) => ({ header, width })), rows: d.rows.map((r) => cols.map(([, , get]) => get(r))) });
   }
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), info + table(headers, rows, [2, 3])));
 }
