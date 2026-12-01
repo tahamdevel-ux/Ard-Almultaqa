@@ -281,7 +281,7 @@ describe("date typing mask (slash is automatic)", () => {
   });
 });
 
-import { roleConflict, roleOrder } from "./tripRoles";
+import { isTripRole, roleConflict, roleOrder, TRIP_ROLE_LABELS } from "./tripRoles";
 describe("trip roles (contractor / driver / assistant)", () => {
   const holders = [{ bookingId: "a", role: "CONTRACTOR" as const, busId: "b1" }, { bookingId: "d", role: "DRIVER" as const, busId: "b1" }];
   it("blocks a second holder of the same role on the same bus only", () => {
@@ -294,6 +294,13 @@ describe("trip roles (contractor / driver / assistant)", () => {
     expect(roleConflict(holders, { bookingId: "x", role: "CONTRACTOR", busId: null })).toBeNull(); // air: no bus
   });
   it("manifest order", () => { expect([null, "ASSISTANT", "CONTRACTOR", "DRIVER"].map((r) => roleOrder(r as never))).toEqual([3, 2, 0, 1]); });
+  it("«طفل» is only a label: any number of children on one bus, listed after the crew like everyone else", () => {
+    const kids = [{ bookingId: "k1", role: "CHILD" as const, busId: "b1" }, { bookingId: "k2", role: "CHILD" as const, busId: "b1" }];
+    expect(roleConflict(kids, { bookingId: "k3", role: "CHILD", busId: "b1" })).toBeNull();
+    expect(TRIP_ROLE_LABELS.CHILD).toBe("طفل");
+    expect(isTripRole("CHILD")).toBe(true);
+    expect(roleOrder("CHILD")).toBe(3);
+  });
 });
 
 describe("cents", () => {

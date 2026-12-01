@@ -199,3 +199,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 ## Speed of the trip page (Nov 25)
 - Measured on 720 pilgrims / 12 trips in production mode: the server answers every page in < 0.5 s; the lag was in the browser. The trip page built a hidden «تعديل التسكين» and «تعديل النقل» form for every pilgrim (7,181 elements, 1,399 controls for 60 pilgrims; ≈ 4.7 s of frozen main thread on a 4× slower CPU). The two forms are now built only while their popover is open (3,761 elements, 439 controls, ≈ 0.7 s). Tests that read the row text must not rely on text of those hidden forms.
 - Not changed: the accounts «المعتمرين» tab and the pilgrims list render every row (up to 720 / 300); paging them is the next step if they feel slow.
+
+## Bus role «طفل» (Dec 1)
+- A fourth bus role next to متعهد / سايق / مساعد سايق, picked in «تعديل التسكين» (الدور في الباص). It is only a label (shown as a chip on the trip page and in brackets on the seat map): any number of children per bus, no seat or price rule, no change in the Hay'a manifest (the child stays a normal passenger there; his age group still comes from the date of birth). Additive migration (`TripRole` gets `CHILD`).

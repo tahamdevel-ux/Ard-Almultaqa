@@ -146,6 +146,7 @@ enum TripRole {
   CONTRACTOR
   DRIVER
   ASSISTANT
+  CHILD
 }
 
 enum PassportType {
@@ -318,7 +319,7 @@ model Booking {
   sarfAmount  Decimal   @default(0) @db.Decimal(14, 2) // the تصريف amount included in priceAmount
   transport   TransportMode?
   priceManual Boolean   @default(false) // price typed by hand: never recomputed from the hotel table
-  tripRole    TripRole? // متعهد / سايق / مساعد سايق: at most one of each per bus
+  tripRole    TripRole? // متعهد / سايق / مساعد سايق: at most one of each per bus; طفل: a label only, any number
   makkahHotelId  String? // this pilgrim's own hotel choice (the trip's hotel is only the default)
   madinahHotelId String?
   priceAmount Decimal? @db.Decimal(14, 2)

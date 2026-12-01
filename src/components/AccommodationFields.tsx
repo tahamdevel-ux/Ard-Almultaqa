@@ -46,7 +46,7 @@ export function AccommodationFields({ hotels, values, onChange, idPrefix = "acc"
         </select></div>}
       <div><label className="label" htmlFor={`${idPrefix}-tripRole`}>الدور في الباص (لكل باص واحد فقط)</label>
         <select id={`${idPrefix}-tripRole`} name={"tripRole" + nameSuffix} className="input" {...(onChange ? { value: values.tripRole ?? "", onChange: set("tripRole") } : { defaultValue: values.tripRole ?? "" })}>
-          <option value="">— لا شيء —</option><option value="CONTRACTOR">متعهد</option><option value="DRIVER">سايق</option><option value="ASSISTANT">مساعد سايق</option>
+          <option value="">— لا شيء —</option><option value="CONTRACTOR">متعهد</option><option value="DRIVER">سايق</option><option value="ASSISTANT">مساعد سايق</option><option value="CHILD">طفل</option>
         </select></div>
 
       <div><label className="label" htmlFor={`${idPrefix}-roomType`}>نوع الغرفة</label>

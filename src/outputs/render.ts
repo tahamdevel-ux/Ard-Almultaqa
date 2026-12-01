@@ -1,3 +1,4 @@
+import { TRIP_ROLE_LABELS } from "@/domain/tripRoles";
 import { esc, htmlToPdf, logoDataUri, pageHtml } from "./pdf";
 import { joinMeta, tripMetaParts } from "./meta";
 import { tripLabel } from "@/lib/tripLabel";
@@ -125,7 +126,7 @@ export async function renderSeatMaps(tripId: string, busId?: string) {
     const seat = (n: number) => {
       if (n > bus.seatCount) return `<td class="gap"></td>`;
       const b = by.get(n);
-      const role = b?.tripRole === "CONTRACTOR" ? "متعهد" : b?.tripRole === "DRIVER" ? "سايق" : b?.tripRole === "ASSISTANT" ? "مساعد سايق" : "";
+      const role = b?.tripRole ? TRIP_ROLE_LABELS[b.tripRole] : "";
       return `<td class="${b ? "full" : "free"}"><b>${n}</b>${b ? `<span>${esc(fullNameAr(b.pilgrim))}${role ? ` <i>(${role})</i>` : ""}</span>` : ""}</td>`;
     };
     let trs = "";
