@@ -22,8 +22,13 @@ export async function applyFamilyChoice(tx: Tx, tripId: string, bookingId: strin
   const head = await tx.bookingGroupMember.findFirst({
     where: { bookingId: c.headOf, isHead: true, group: { kind: "FAMILY" }, booking: { tripId, status: "ACTIVE", deletedAt: null } },
   });
-  if (!head) return "رب الأسرة المختار غير موجود في هذه الرحلة";
-  await tx.bookingGroupMember.create({ data: { bookingId, groupId: head.groupId } });
+  if (head) { await tx.bookingGroupMember.create({ data: { bookingId, groupId: head.groupId } }); return null; }
+  // someone added earlier who has no family yet: he becomes the head of a new one (the new member joins him)
+  const first = await tx.booking.findFirst({ where: { id: c.headOf, tripId, status: "ACTIVE", deletedAt: null, groups: { none: {} } } });
+  if (!first || first.id === bookingId) return "رب الأسرة المختار غير موجود في هذه الرحلة";
+  const g = await tx.familyGroup.create({ data: { kind: "FAMILY" } });
+  await tx.bookingGroupMember.create({ data: { bookingId: first.id, groupId: g.id, isHead: true } });
+  await tx.bookingGroupMember.create({ data: { bookingId, groupId: g.id } });
   return null;
 }
 

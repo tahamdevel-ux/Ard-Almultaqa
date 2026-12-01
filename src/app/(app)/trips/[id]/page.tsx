@@ -261,6 +261,14 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                       <RowMenu label={`إجراءات ${fullNameAr(b.pilgrim)}`}>
                         <Link className="menu-item" href={`/pilgrims/${b.pilgrimId}`}>ملف المعتمر</Link>
                         {money && <Link className="menu-item" href={`/bookings/${b.id}`}>حساب الحجز</Link>}
+                        {bw && can(user.role, "pilgrims.write") && !archived && (() => {
+                          // «إضافة فرد لعائلته»: the new-pilgrim form opens in this trip, linked to him (or to his family head), with the same agent / hotel / room type / food
+                          const headId = grp?.kind === "FAMILY" && grp.head ? grp.head : b.id;
+                          const hotelId = tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId;
+                          const keepJson = JSON.stringify({ tripIds: [trip.id], ...(b.agentId ? { agentId: b.agentId } : {}), ...(hotelId ? { [`makkahHotelId__${trip.id}`]: hotelId } : {}), ...(b.roomType ? { [`roomType__${trip.id}`]: b.roomType } : {}),
+                            [`food__${trip.id}`]: b.withFood ? "1" : "0", [`headOf__${trip.id}`]: headId });
+                          return <Link className="menu-item" href={`/pilgrims/new?returnTo=${encodeURIComponent(`/trips/${trip.id}`)}&keep=${encodeURIComponent(keepJson)}`}>إضافة فرد لعائلته</Link>;
+                        })()}
                         {gid && bw && <ConfirmForm action={dissolveGroup.bind(null, trip.id, gid)} message="فك هذه المجموعة؟ يبقى المعتمرون في الرحلة لكنهم لن يكونوا أسرة/عصبة."><button className="menu-item">فك المجموعة</button></ConfirmForm>}
                         {bw && <ConfirmForm action={removeBooking.bind(null, trip.id, b.id)} message={`إزالة ${fullNameAr(b.pilgrim)} من هذه الرحلة؟ يُلغى حجزه وتُحرَّر غرفته ومقعده.`}><button className="menu-item menu-item-danger">إزالة من الرحلة</button></ConfirmForm>}
                       </RowMenu>

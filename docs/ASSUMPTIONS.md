@@ -208,3 +208,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## More columns in the bus list Excel (Dec 1)
 - The Excel of the bus list (كشف الباص) has, in this order: المقعد, الاسم بالعربي, Name (passport), اللقب بالإنكليزي (between the name and the passport number), رقم الجواز, ملاحظات (only when allowed and present), الطعام (مع/بدون), الفندق (the pilgrim's priced Makkah hotel), نوع التسكين (room type, or بدون سكن), رقم الهاتف, الجنس, الوكيل, تاريخ نفاذ الجواز, تاريخ الميلاد. The printed PDF of the bus list stays narrow (seat, names, passport, notes). The office room number is never in it.
+
+## Adding a family member later (Dec 1)
+- Trip page, «⋯» menu of a pilgrim → «إضافة فرد لعائلته»: opens the new-pilgrim form in that trip with the same agent / hotel / room type / food and «تابع لـ» already set to him (or to his family head when he is a member). A pilgrim who is in no group yet becomes the head of a new FAMILY group when the new member is saved (a pilgrim already in a companions group cannot be chosen this way). The family then shares one office room (same rule as before). Two pilgrims who are already on the trip are linked with the bulk bar («جمعهم كعائلة»).

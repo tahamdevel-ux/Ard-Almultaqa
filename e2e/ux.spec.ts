@@ -251,3 +251,19 @@ test("trip page stays light: the per-pilgrim edit forms exist only while they ar
   await page.mouse.click(5, 300); // outside: closes the popover and removes its form again
   await expect(hotelSelects).toHaveCount(0);
 });
+
+test("a family member can be added later from the pilgrim's row: «إضافة فرد لعائلته» opens the form linked to him", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("tbody tr[data-href]").first();
+  await row.getByRole("button", { name: /^إجراءات/ }).click();
+  await row.getByRole("link", { name: "إضافة فرد لعائلته" }).click();
+  await page.waitForURL(/\/pilgrims\/new\?/);
+  await page.waitForLoadState("networkidle");
+  // the trip is chosen and the pilgrim is already selected as the head of the new member
+  await expect(page.locator("select[name^='headOf__']")).toHaveValue(/.+/);
+  await expect(page.locator("input[name=tripIds]:checked")).toHaveCount(1);
+});

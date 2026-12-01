@@ -23,6 +23,13 @@ export default async function NewPilgrim({ searchParams }: { searchParams: Promi
   const tid = keep.tripIds; const tl = (Array.isArray(tid) ? tid : tid ? [tid] : []).filter((id) => trips.some((t) => t.id === id));
   if (sp.trip && trips.some((t) => t.id === sp.trip) && !tl.includes(sp.trip)) tl.push(sp.trip); // «معتمر جديد» from a trip page: that trip is already chosen
   keep.tripIds = tl;
+  for (const k of Object.keys(keep)) { // «إضافة فرد لعائلته» from a trip row: the pilgrim chosen as head may not be a head yet
+    if (!k.startsWith("headOf__") || typeof keep[k] !== "string") continue;
+    const t = trips.find((x) => x.id === k.slice(8)), bid = keep[k] as string;
+    if (!t || (t.heads ?? []).some((h) => h.bookingId === bid)) continue;
+    const b = await db.booking.findFirst({ where: { id: bid, tripId: t.id, status: "ACTIVE", deletedAt: null }, include: { pilgrim: true } });
+    if (b) t.heads = [...(t.heads ?? []), { bookingId: b.id, name: fullNameAr(b.pilgrim) }];
+  }
   if (typeof keep.agentId === "string" && !agents.some((a) => a.id === keep.agentId)) delete keep.agentId;
   return (
     <div className="space-y-4">
