@@ -1,3 +1,4 @@
+import { can } from "@/lib/permissions";
 import { NextResponse } from "next/server";
 import { db } from "@/server/db";
 import { AuthError, requirePermission } from "@/server/auth";
@@ -28,8 +29,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
     if (kind === "manifest") {
       const busId = url.searchParams.get("bus") ?? "";
-      buf = await renderManifest(id, busId, format);
-    } else if (kind === "flight-list") buf = await renderFlightList(id, format);
+      buf = await renderManifest(id, busId, format, can(user.role, "pilgrims.health"));
+    } else if (kind === "flight-list") buf = await renderFlightList(id, format, can(user.role, "pilgrims.health"));
     else if (kind === "tickets") buf = await renderTickets(id, format);
     else if (kind === "seat-map") buf = await renderSeatMaps(id, url.searchParams.get("bus") || undefined);
     else if (kind === "rooming-ar" || kind === "rooming-en") {

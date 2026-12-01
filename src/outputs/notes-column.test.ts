@@ -1,0 +1,36 @@
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import ExcelJS from "exceljs";
+import { db } from "@/server/db";
+import { addPilgrimToTrips } from "@/server/bookings";
+import { renderFlightList, renderManifest } from "./render";
+
+const D = (s: string) => new Date(s + "T00:00:00Z");
+async function wipe() {
+  await db.payment.deleteMany(); await db.auditLog.deleteMany(); await db.officeRoomMember.deleteMany(); await db.officeRoom.deleteMany(); await db.seatAssignment.deleteMany();
+  await db.bookingGroupMember.deleteMany(); await db.familyGroup.deleteMany(); await db.booking.deleteMany(); await db.bus.deleteMany(); await db.flight.deleteMany(); await db.trip.deleteMany(); await db.pilgrim.deleteMany();
+}
+beforeEach(wipe); afterAll(wipe);
+let n = 0;
+const sheetRows = async (buf: Buffer) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf as never); const ws = wb.worksheets[0]; const out: string[][] = []; ws.eachRow((r) => out.push((r.values as unknown[]).slice(1).map((v) => String(v ?? "")))); return out; };
+
+describe("pilgrim notes in the bus list and the flight list", () => {
+  it("a «ملاحظات» column appears only for roles allowed to see health notes, and only when someone has a note", async () => {
+    const t = await db.trip.create({ data: { name: "رحلة", transportType: "LAND", capacity: 5 } });
+    const bus = await db.bus.create({ data: { tripId: t.id, number: "1", seatCount: 40 } });
+    for (const notes of ["يحتاج كرسياً متحركاً", null]) {
+      const p = await db.pilgrim.create({ data: { firstName: `ن${++n}`, fatherName: "ب", grandfatherName: "ج", familyName: "د", gender: "MALE", birthDate: D("1950-01-01"), passportNo: `N${95000000 + n}`, enGivenName: "A", enSurname: "B", passportExpiry: D("2035-01-01"), healthNotes: notes } });
+      await addPilgrimToTrips(db, p.id, null, [t.id]);
+    }
+    const withNotes = await sheetRows(await renderManifest(t.id, bus.id, "xlsx", true));
+    expect(withNotes.some((r) => r.includes("ملاحظات"))).toBe(true);
+    expect(withNotes.some((r) => r.includes("يحتاج كرسياً متحركاً"))).toBe(true);
+    const without = await sheetRows(await renderManifest(t.id, bus.id, "xlsx", false));
+    expect(without.some((r) => r.includes("ملاحظات") || r.includes("يحتاج كرسياً متحركاً"))).toBe(false);
+    const flight = await sheetRows(await renderFlightList(t.id, "xlsx", true));
+    expect(flight.some((r) => r.includes("يحتاج كرسياً متحركاً"))).toBe(true);
+    // nobody has a note: no empty column even for allowed roles
+    await db.pilgrim.updateMany({ data: { healthNotes: null } });
+    const none = await sheetRows(await renderManifest(t.id, bus.id, "xlsx", true));
+    expect(none.some((r) => r.includes("ملاحظات"))).toBe(false);
+  });
+});

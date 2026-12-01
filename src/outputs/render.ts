@@ -13,25 +13,28 @@ function table(headers: string[], rows: (string | number)[][], ltrCols: number[]
     .join("")}</tbody></table>`;
 }
 
-export async function renderManifest(tripId: string, busId: string, format: "pdf" | "xlsx") {
+/** `withNotes`: the pilgrims' notes (health notes) get a column when at least one pilgrim has one; only for roles allowed to see them. */
+export async function renderManifest(tripId: string, busId: string, format: "pdf" | "xlsx", withNotes = false) {
   const d = await manifestData(tripId, busId);
-  const headers = ["المقعد", "الاسم بالعربي", "Name (passport)", "رقم الجواز"];
-  const rows = d.rows.map((r) => [r.seat, r.nameAr, r.nameEn, r.passportNo]);
+  const notes = withNotes && d.rows.some((r) => r.notes);
+  const headers = ["المقعد", "الاسم بالعربي", "Name (passport)", "رقم الجواز", ...(notes ? ["ملاحظات"] : [])];
+  const rows = d.rows.map((r) => [r.seat, r.nameAr, r.nameEn, r.passportNo, ...(notes ? [r.notes] : [])]);
   const info = `<p>السائق: ${esc(d.bus.driverName ?? "")} <span class="ltr">${esc(d.bus.driverPhone ?? "")}</span> — الشركة: ${esc(d.bus.company ?? "")} — عدد الركاب: ${d.rows.length}</p>`;
   if (format === "xlsx") {
     return buildXlsx({ name: `باص ${d.bus.number}`, title: `${d.title} — ${d.meta}`, company: d.company as Company,
-      columns: [{ header: headers[0], width: 8 }, { header: headers[1], width: 34 }, { header: headers[2], width: 34 }, { header: headers[3], width: 16 }], rows });
+      columns: [{ header: headers[0], width: 8 }, { header: headers[1], width: 34 }, { header: headers[2], width: 34 }, { header: headers[3], width: 16 }, ...(notes ? [{ header: headers[4], width: 40 }] : [])], rows });
   }
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), info + table(headers, rows, [2, 3])));
 }
 
-export async function renderFlightList(tripId: string, format: "pdf" | "xlsx") {
+export async function renderFlightList(tripId: string, format: "pdf" | "xlsx", withNotes = false) {
   const d = await flightListData(tripId);
-  const headers = ["#", "Name as in passport", "الاسم بالعربي", "رقم الجواز", "وسيلة النقل"];
-  const rows = d.rows.map((r) => [r.n, r.nameEn, r.nameAr, r.passportNo, r.transport]);
+  const notes = withNotes && d.rows.some((r) => r.notes);
+  const headers = ["#", "Name as in passport", "الاسم بالعربي", "رقم الجواز", "وسيلة النقل", ...(notes ? ["ملاحظات"] : [])];
+  const rows = d.rows.map((r) => [r.n, r.nameEn, r.nameAr, r.passportNo, r.transport, ...(notes ? [r.notes] : [])]);
   if (format === "xlsx") {
     return buildXlsx({ name: "Flight", title: `${d.title} — ${d.meta}`, company: d.company as Company,
-      columns: [{ header: headers[0], width: 6 }, { header: headers[1], width: 34 }, { header: headers[2], width: 34 }, { header: headers[3], width: 16 }, { header: headers[4], width: 26 }], rows });
+      columns: [{ header: headers[0], width: 6 }, { header: headers[1], width: 34 }, { header: headers[2], width: 34 }, { header: headers[3], width: 16 }, { header: headers[4], width: 26 }, ...(notes ? [{ header: headers[5], width: 40 }] : [])], rows });
   }
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), table(headers, rows, [1, 3])));
 }

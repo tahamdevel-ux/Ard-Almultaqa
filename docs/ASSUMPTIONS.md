@@ -202,3 +202,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## Bus role «طفل» (Dec 1)
 - A fourth bus role next to متعهد / سايق / مساعد سايق, picked in «تعديل التسكين» (الدور في الباص). It is only a label (shown as a chip on the trip page and in brackets on the seat map): any number of children per bus, no seat or price rule, no change in the Hay'a manifest (the child stays a normal passenger there; his age group still comes from the date of birth). Additive migration (`TripRole` gets `CHILD`).
+
+## Pilgrims' notes in the bus list and the flight list (Dec 1)
+- The pilgrim's notes (the «ملاحظات» box = health notes) now appear as a last column «ملاحظات» in the bus list (كشف الباص, PDF and Excel) and the flight list, only when at least one pilgrim of that list has a note, and only for roles that may see health notes (`pilgrims.health`: admin, registration, supervisor). Not added to the hotel lists (they go to outside parties), the Hay'a manifest (official template) or the internal rooming sheet.

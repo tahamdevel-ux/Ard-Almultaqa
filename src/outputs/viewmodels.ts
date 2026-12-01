@@ -16,7 +16,7 @@ export async function manifestData(tripId: string, busId: string) {
   });
   const rows = seats.map((s) => ({
     seat: s.seatNo!, nameAr: fullNameAr(s.booking.pilgrim), nameEn: fullNameEn(s.booking.pilgrim),
-    passportNo: s.booking.pilgrim.passportNo,
+    passportNo: s.booking.pilgrim.passportNo, notes: (s.booking.pilgrim.healthNotes ?? "").trim(),
   }));
   return { company, trip, bus, rows, title: `كشف الباص رقم ${bus.number}${bus.name ? ` — ${bus.name}` : ""}`, meta: joinMeta(tripMetaParts(trip)) };
 }
@@ -33,7 +33,7 @@ export async function flightListData(tripId: string) {
   });
   const rows = bookings.map((b, i) => ({
     n: i + 1, nameEn: fullNameEn(b.pilgrim), nameAr: fullNameAr(b.pilgrim), passportNo: b.pilgrim.passportNo,
-    transport: transportText(effectiveMode(b.transport, trip.transportType), b.seat),
+    transport: transportText(effectiveMode(b.transport, trip.transportType), b.seat), notes: (b.pilgrim.healthNotes ?? "").trim(),
   }));
   const f = trip.flights[0];
   return { company, trip, rows, title: "قائمة ركاب الطيران", meta: joinMeta([...tripMetaParts(trip).slice(0, 1), f ? `${f.flightNo} ${f.airline ?? ""}`.trim() : null, ...tripMetaParts(trip).slice(1)]) };
