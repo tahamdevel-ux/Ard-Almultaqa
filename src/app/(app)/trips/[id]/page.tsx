@@ -168,7 +168,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         <div className="overflow-x-auto md:overflow-visible">
           <table className="rt w-full">
             <thead><tr>
-              <th className="th w-10">{bw ? <SelectAllBox /> : <span className="sr-only">تحديد</span>}</th><th className="th">المعتمر</th><th className="th">المجموعة</th><th className="th">التسكين</th><th className="th">النقل</th>{money && <th className="th">السعر / المتبقي</th>}{money && <th className="th">الخصم</th>}<th className="th w-24">تنبيهات</th><th className="th w-12"><span className="sr-only">إجراءات</span></th>
+              <th className="th w-10">{bw ? <SelectAllBox /> : <span className="sr-only">تحديد</span>}</th><th className="th">المعتمر</th><th className="th">المجموعة</th><th className="th">التسكين</th><th className="th">النقل</th>{money && <th className="th">السعر / المتبقي</th>}{money && <th className="th">الخصم</th>}{seeNotes && <th className="th min-w-[10rem]">ملاحظات</th>}<th className="th w-12"><span className="sr-only">إجراءات</span></th>
             </tr></thead>
             <tbody>
               {shownRows.map((r) => {
@@ -203,7 +203,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                         {b.ageGroup !== "ADULT" && <span className="chip chip-gray">{AGE_LABELS[b.ageGroup]}</span>}
                         {links.get(b.id) && <LinkDot colorIdx={links.get(b.id)!.colorIdx} note={links.get(b.id)!.note} withNames={links.get(b.id)!.with} />}
                         {b.tripRole && <span className="chip chip-warn">{TRIP_ROLE_LABELS[b.tripRole]}</span>}
-                        {seeNotes && (b.pilgrim.healthNotes ?? "").trim() && <span title={b.pilgrim.healthNotes ?? ""} aria-label={`ملاحظة: ${b.pilgrim.healthNotes}`} tabIndex={0} role="img" className="cursor-help text-base">📝</span>}
+                        {r.warnings.length > 0 && <span className="chip chip-warn cursor-help" tabIndex={0} title={r.warnings.join("\n")} aria-label={r.warnings.join("، ")}>⚠ {r.warnings.length}</span>}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-brand-mid"><span dir="ltr">{b.pilgrim.passportNo}</span>{b.agent && <span>· {b.agent.name}</span>}</div>
                     </td>
@@ -254,11 +254,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                         </td>
                       );
                     })()}
-                    <td className="td">
-                      {r.warnings.length > 0 && (
-                        <span className="chip chip-warn cursor-help" tabIndex={0} title={r.warnings.join("\n")} aria-label={r.warnings.join("، ")}>⚠ {r.warnings.length}</span>
-                      )}
-                    </td>
+                    {seeNotes && <td className="td whitespace-pre-line text-sm">{(b.pilgrim.healthNotes ?? "").trim() || <span className="text-brand-mid">—</span>}</td>}
                     <td className="td text-end">
                       <RowMenu label={`إجراءات ${fullNameAr(b.pilgrim)}`}>
                         <Link className="menu-item" href={`/pilgrims/${b.pilgrimId}`}>ملف المعتمر</Link>

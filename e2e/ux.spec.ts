@@ -318,3 +318,14 @@ test("age group: «طفل» / «رضيع» chosen in the accommodation editor sh
   await setTo("ADULT");
   await expect(row.locator(".chip", { hasText: /^(طفل|رضيع)$/ })).toHaveCount(0);
 });
+
+test("trip table: the «ملاحظات» column (the notes written with the pilgrim) replaces «تنبيهات»", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const head = page.locator("#pilgrims thead");
+  await expect(head.getByText("ملاحظات", { exact: true })).toBeVisible();
+  await expect(head.getByText("تنبيهات")).toHaveCount(0);
+});
