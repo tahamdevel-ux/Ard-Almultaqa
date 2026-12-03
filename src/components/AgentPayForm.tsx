@@ -10,7 +10,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits
 export function AgentPayForm({ agents, rate, today, initialAgent }: { agents: AgentOpen[]; rate: number; today: string; initialAgent?: string }) {
   const [agentId, setAgentId] = useState(initialAgent && agents.some((a) => a.id === initialAgent) ? initialAgent : "");
   const [tripId, setTripId] = useState("");
-  const [st, action, pending] = useActionState(recordAgentPayment, {} as { error?: string; ok?: boolean; receiptNo?: number; parts?: number });
+  const [st, action, pending] = useActionState(recordAgentPayment, {} as { error?: string; ok?: boolean; receiptNo?: number; parts?: number; batchId?: string });
   const agent = agents.find((a) => a.id === agentId);
   const left = agent ? (tripId ? agent.trips.find((t) => t.id === tripId)?.balance ?? 0 : agent.total) : 0;
   return (
@@ -38,7 +38,7 @@ export function AgentPayForm({ agents, rate, today, initialAgent }: { agents: Ag
         <button className="btn" disabled={pending || !agentId}>تسجيل دفعة الوكيل</button>
       </div>
       {st.error && <p role="alert" className="alert-bad">{st.error}</p>}
-      {st.ok && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">تم تسجيل دفعة الوكيل وتوزيعها على {st.parts} معتمر{st.receiptNo ? ` — أول وصل رقم ${st.receiptNo}` : ""}.</p>}
+      {st.ok && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">تم تسجيل دفعة الوكيل وتوزيعها على {st.parts} معتمر{st.receiptNo ? ` — أول وصل رقم ${st.receiptNo}` : ""}. {st.batchId && <a className="underline" href={`/api/payments/batch/${st.batchId}/receipts`}>طباعة كل الوصولات (PDF)</a>}</p>}
     </form>
   );
 }

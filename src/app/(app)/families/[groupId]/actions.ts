@@ -18,7 +18,7 @@ export async function payFamily(groupId: string, _p: FormState, f: FormData): Pr
       rate: s(f, "rate") ? Number(s(f, "rate")) : null, method: METHODS.find((m) => m === s(f, "method")) ?? "CASH", paidAt, note: s(f, "note"),
       source: s(f, "source") === "AGENT" ? "AGENT" : "DIRECT", sourceAgentId: s(f, "sourceAgentId") || null });
     revalidatePath(`/families/${groupId}`);
-    return r.ok ? { ok: true, receiptNo: r.receiptNo, parts: r.parts } : { error: r.error };
+    return r.ok ? { ok: true, receiptNo: r.receiptNo, parts: r.parts, batchId: r.batchId } : { error: r.error };
   } catch (e) {
     if (e instanceof AuthError) return { error: e.message };
     throw e;

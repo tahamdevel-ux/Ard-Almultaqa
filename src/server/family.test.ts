@@ -50,6 +50,29 @@ describe("family account", () => {
     expect(byBooking.get(ids[2])).toEqual([]); // nothing was paid for him
   });
 
+  it("the payments of one family payment share a batch; each receipt names the family and the whole amount; one PDF holds them all", async () => {
+    const { renderBatchReceipts, receiptHtml } = await import("@/outputs/render");
+    const { g, ids } = await family([1000, 800, 800]);
+    const r = await addFamilyPayment(user, g.id, { amount: 1500, currency: "USD", method: "CASH", paidAt: D("2026-10-01") });
+    const batchId = (r as { batchId?: string }).batchId!;
+    expect(batchId).toBeTruthy();
+    const pays = await db.payment.findMany({ where: { bookingId: { in: ids } }, orderBy: { receiptNo: "asc" } });
+    expect(pays.every((p) => p.batchId === batchId && (p.batchLabel ?? "").startsWith("حساب أسرة"))).toBe(true);
+    const html = await receiptHtml(pays[0].id);
+    expect(html).toContain("ضمن دفعة جماعية");
+    expect(html).toContain("حساب أسرة");
+    expect(html).toContain("إجمالي الدفعة الجماعية");
+    expect(html).toContain("$1,500");
+    const pdf = await renderBatchReceipts(pays.map((p) => p.id));
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(2); // one page per member
+    // a payment of one pilgrim alone has no batch
+    const solo = await family([50]);
+    const { addPayment } = await import("./payments");
+    const one = await addPayment(user, solo.ids[0], { kind: "PAYMENT", amount: 10, currency: "USD", method: "CASH", paidAt: D("2026-10-01") });
+    expect((await db.payment.findUniqueOrThrow({ where: { id: (one as { id: string }).id } })).batchId).toBeNull();
+  });
+
   it("refuses more than the family still owes", async () => {
     const { g } = await family([100, 100]);
     expect((await addFamilyPayment(user, g.id, { amount: 201, currency: "USD", method: "CASH", paidAt: D("2026-10-01") })).ok).toBe(false);

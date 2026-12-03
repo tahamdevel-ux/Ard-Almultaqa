@@ -593,7 +593,11 @@ model Payment {
   /// What the receipt shows: the trip and the booking price when the payment was recorded (payments follow a pilgrim who moves to another trip)
   tripId       String?
   bookingPrice Decimal? @db.Decimal(14, 2)
+  /// One payment for a whole family or from an agent becomes one payment per pilgrim: they share a batch (id + a label such as «أسرة X»)
+  batchId      String?
+  batchLabel   String?
   createdAt    DateTime      @default(now())
+  @@index([batchId])
   @@index([bookingId])
   @@index([paidAt])
 }

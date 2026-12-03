@@ -358,4 +358,14 @@ test("family account: a payment for the whole family gives every member his own 
   await fam.click();
   await page.waitForURL(/\/families\//);
   await expect(page.getByRole("columnheader", { name: "الوصولات" })).toBeVisible();
+  // a payment for the whole family: one link prints every member's own receipt in one PDF
+  const section = page.locator("section", { hasText: "استلام دفعة للأسرة" });
+  test.skip((await section.count()) === 0, "this role cannot record payments");
+  await section.locator("input[name=amount]").fill("1");
+  await section.getByRole("button", { name: "تسجيل دفعة الأسرة" }).click();
+  const link = page.getByRole("link", { name: "طباعة كل وصولات الدفعة (PDF)" }).first();
+  await expect(link).toBeVisible();
+  const res = await page.request.get((await link.getAttribute("href"))!);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("application/pdf");
 });

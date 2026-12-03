@@ -58,7 +58,7 @@ export async function setBookingPrice(
   });
 }
 
-export type PaymentInput = { kind: PaymentKind; amount: number; currency: Currency; rate?: number | null; method: PaymentMethod; paidAt: Date; note?: string; reason?: string; source?: PaymentSource; sourceAgentId?: string | null };
+export type PaymentInput = { kind: PaymentKind; amount: number; currency: Currency; rate?: number | null; method: PaymentMethod; paidAt: Date; note?: string; reason?: string; source?: PaymentSource; sourceAgentId?: string | null; batchId?: string; batchLabel?: string };
 
 /** Records one payment/refund inside the caller's transaction (booking row locked, so concurrent payments cannot overpay). */
 export async function addPaymentTx(tx: Tx, user: SessionUser, bookingId: string, input: PaymentInput): Promise<Result> {
@@ -78,7 +78,7 @@ export async function addPaymentTx(tx: Tx, user: SessionUser, bookingId: string,
   const p = await tx.payment.create({ data: {
     bookingId, kind: input.kind, amount: input.amount, currency: input.currency, exchangeRate: input.currency === b.priceCurrency ? null : input.rate ?? null,
     credited: chk.credited, method: input.method, paidAt: input.paidAt, tripId: b.tripId, bookingPrice: b.priceAmount,
-    note: input.note || null, reason: input.reason || null, source, sourceAgentId: source === "AGENT" ? input.sourceAgentId : null, receivedById: user.id, receivedByName: user.name } });
+    note: input.note || null, reason: input.reason || null, source, sourceAgentId: source === "AGENT" ? input.sourceAgentId : null, batchId: input.batchId ?? null, batchLabel: input.batchLabel ?? null, receivedById: user.id, receivedByName: user.name } });
   await auditChanges(tx, user, "Payment", p.id, {}, { kind: p.kind, amount: p.amount, currency: p.currency, receiptNo: p.receiptNo, bookingId, exchangeRate: p.exchangeRate, credited: p.credited.toString(), source: p.source, sourceAgentId: p.sourceAgentId }, ["kind", "amount", "currency", "receiptNo", "bookingId", "exchangeRate", "credited", "source", "sourceAgentId"]);
   return { ok: true, id: p.id, receiptNo: p.receiptNo };
 }
@@ -142,7 +142,7 @@ export async function moveToTrip(user: SessionUser, bookingId: string, targetTri
   });
 }
 
-export interface FamilyMember { bookingId: string; pilgrimName: string; isHead: boolean; price: number | null; currency: Currency; paid: number; balance: number | null; roomType: string | null; receipts: { id: string; receiptNo: number; kind: PaymentKind }[] }
+export interface FamilyMember { bookingId: string; pilgrimName: string; isHead: boolean; price: number | null; currency: Currency; paid: number; balance: number | null; roomType: string | null; receipts: { id: string; receiptNo: number; kind: PaymentKind; batchId: string | null; amount: number; currency: Currency; paidAt: Date }[] }
 
 /** Everyone in a FAMILY group (active bookings): each keeps his own booking and price; the family account is their sum. */
 export async function familyAccount(groupId: string) {
@@ -158,7 +158,7 @@ export async function familyAccount(groupId: string) {
       const pays = b.payments.map((x) => ({ kind: x.kind, credited: Number(x.credited) }));
       const p = b.pilgrim;
       return { bookingId: b.id, pilgrimName: [p.firstName, p.fatherName, p.grandfatherName, p.familyName].filter(Boolean).join(" "), isHead: m.isHead, price: b.priceAmount, currency: b.priceCurrency, paid: paidTotal(pays), balance: balance(b.priceAmount, pays), roomType: b.roomType,
-        receipts: [...b.payments].sort((x, y) => x.receiptNo - y.receiptNo).map((x) => ({ id: x.id, receiptNo: x.receiptNo, kind: x.kind })) };
+        receipts: [...b.payments].sort((x, y) => x.receiptNo - y.receiptNo).map((x) => ({ id: x.id, receiptNo: x.receiptNo, kind: x.kind, batchId: x.batchId, amount: Number(x.amount), currency: x.currency, paidAt: x.paidAt })) };
     })
     .sort((a, b) => Number(b.isHead) - Number(a.isHead));
   const totals = new Map<Currency, { price: number; paid: number; balance: number }>();
@@ -177,7 +177,7 @@ export async function familyAccount(groupId: string) {
 export async function addFamilyPayment(
   user: SessionUser, groupId: string,
   input: { amount: number; currency: Currency; rate?: number | null; method: PaymentMethod; paidAt: Date; note?: string; source?: PaymentSource; sourceAgentId?: string | null },
-): Promise<Result & { parts?: number }> {
+): Promise<Result & { parts?: number; batchId?: string }> {
   const fam = await familyAccount(groupId);
   if (!fam) return fail("الأسرة غير موجودة");
   const priced = fam.members.filter((m) => m.price != null && m.balance != null && m.balance > 0.005);
@@ -200,16 +200,17 @@ export async function addFamilyPayment(
   const head = fam.members.find((m) => m.isHead);
   const note = [`دفعة أسرة${head ? ` ${head.pilgrimName}` : ""}`, input.note].filter(Boolean).join(" — ");
   // all members' payments commit together or not at all
+  const batchId = crypto.randomUUID(), batchLabel = `حساب أسرة${head ? ` ${head.pilgrimName}` : ""}`;
   const done = await atomic(async (tx) => {
     let firstReceipt: number | undefined;
     for (const part of plan) {
-      const r = await addPaymentTx(tx, user, part.bookingId, { kind: "PAYMENT", amount: part.amount, currency: input.currency, rate: input.rate, method: input.method, paidAt: input.paidAt, note, source: input.source, sourceAgentId: input.sourceAgentId });
+      const r = await addPaymentTx(tx, user, part.bookingId, { kind: "PAYMENT", amount: part.amount, currency: input.currency, rate: input.rate, method: input.method, paidAt: input.paidAt, note, source: input.source, sourceAgentId: input.sourceAgentId, batchId, batchLabel });
       if (!r.ok) throw new Abort(r);
       firstReceipt ??= r.receiptNo;
     }
     return { ok: true, receiptNo: firstReceipt };
   });
-  return done.ok ? { ...done, parts: plan.length } : done;
+  return done.ok ? { ...done, parts: plan.length, batchId } : done;
 }
 
 /**
@@ -239,7 +240,7 @@ export async function agentOpenBookings(agentId: string, tripId?: string) {
 export async function addAgentPayment(
   user: SessionUser, agentId: string,
   input: { amount: number; currency: Currency; rate?: number | null; method: PaymentMethod; paidAt: Date; note?: string; tripId?: string },
-): Promise<Result & { parts?: number }> {
+): Promise<Result & { parts?: number; batchId?: string }> {
   const agent = await db.agent.findFirst({ where: { id: agentId, deletedAt: null } });
   if (!agent) return fail("الوكيل غير موجود");
   if (!isMoney(input.amount) || input.amount <= 0) return fail("المبلغ يجب أن يكون رقماً أكبر من صفر (حتى خانتين عشريتين)");
@@ -261,14 +262,15 @@ export async function addAgentPayment(
     return fail(`المبلغ أكبر من المتبقي على الوكيل (${total.toLocaleString("en-US")}$ بعد العمولة)`);
   }
   const note = [`دفعة وكيل ${agent.name}`, input.note].filter(Boolean).join(" — ");
+  const batchId = crypto.randomUUID(), batchLabel = `دفعة وكيل ${agent.name}`;
   const r = await atomic(async (tx) => {
     let firstReceipt: number | undefined;
     for (const part of plan) {
-      const x = await addPaymentTx(tx, user, part.bookingId, { kind: "PAYMENT", amount: part.amount, currency: input.currency, rate: input.rate, method: input.method, paidAt: input.paidAt, note, source: "AGENT", sourceAgentId: agentId });
+      const x = await addPaymentTx(tx, user, part.bookingId, { kind: "PAYMENT", amount: part.amount, currency: input.currency, rate: input.rate, method: input.method, paidAt: input.paidAt, note, source: "AGENT", sourceAgentId: agentId, batchId, batchLabel });
       if (!x.ok) throw new Abort(x);
       firstReceipt ??= x.receiptNo;
     }
     return { ok: true, receiptNo: firstReceipt } as Result;
   });
-  return r.ok ? { ...r, parts: plan.length } : r;
+  return r.ok ? { ...r, parts: plan.length, batchId } : r;
 }

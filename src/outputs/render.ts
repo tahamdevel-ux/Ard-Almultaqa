@@ -109,7 +109,8 @@ export async function renderAgentStatement(agentId: string, tripId: string | und
   return htmlToPdf(pageHtml(d.company as Company, title, esc(d.agent.officeName ?? ""), table(headers, rows) + sumHtml));
 }
 
-export async function renderReceipt(paymentId: string) {
+/** The full HTML page of one receipt. */
+export async function receiptHtml(paymentId: string) {
   const p = await db.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { booking: { include: { pilgrim: true, trip: true, payments: true } } } });
   const company = (await getSetting("company")) as Company;
   const b = p.booking, cur = b.priceCurrency;
@@ -118,6 +119,12 @@ export async function renderReceipt(paymentId: string) {
   const price = p.bookingPrice ?? b.priceAmount;
   const bal = price == null ? null : round2(price - paidSum(b.payments.filter((x) => x.receiptNo <= p.receiptNo).map((x) => ({ kind: x.kind, credited: Number(x.credited) }))));
   const refund = p.kind === "REFUND";
+  // a payment for a whole family / from an agent is one receipt per person: say what it belongs to and the whole amount
+  let batchTotal = "";
+  if (p.batchId) {
+    const parts = await db.payment.findMany({ where: { batchId: p.batchId }, select: { amount: true, currency: true } });
+    if (parts.length > 1 && new Set(parts.map((x) => x.currency)).size === 1) batchTotal = formatMoney(round2(parts.reduce((n, x) => n + Number(x.amount), 0)), p.currency) + ` (${parts.length} وصولات)`;
+  }
   const line = (k: string, v: string) => `<tr><th style="width:35%">${esc(k)}</th><td>${esc(v)}</td></tr>`;
   const body = `<table style="font-size:13px">
     ${line("رقم الوصل", String(p.receiptNo))}${line("التاريخ", fmtDate(p.paidAt))}
@@ -128,9 +135,23 @@ export async function renderReceipt(paymentId: string) {
     ${line("الطريقة", { CASH: "نقداً", TRANSFER: "حوالة", CARD: "بطاقة", OTHER: "أخرى" }[p.method])}
     ${refund ? line("سبب الاسترداد", p.reason ?? "") : p.note ? line("ملاحظة", p.note) : ""}
     ${price != null ? line("سعر الحجز", formatMoney(price, cur)) + line("المتبقي بعد هذا الوصل", formatMoney(bal ?? 0, cur)) : ""}
+    ${p.batchLabel ? line("ضمن دفعة جماعية", p.batchLabel) + (batchTotal ? line("إجمالي الدفعة الجماعية", batchTotal) : "") : ""}
     ${line("استلمها", p.receivedByName)}</table>
     <p style="margin-top:30px">التوقيع: ____________________</p>`;
-  return htmlToPdf(pageHtml(company, refund ? "وصل استرداد" : "وصل قبض", `رقم ${p.receiptNo}`, body));
+  return pageHtml(company, refund ? "وصل استرداد" : "وصل قبض", `رقم ${p.receiptNo}`, body);
+}
+
+export async function renderReceipt(paymentId: string) {
+  return htmlToPdf(await receiptHtml(paymentId));
+}
+
+/** All the receipts of one batch (a whole-family or agent payment) in one PDF, one page each, every pilgrim's own receipt. */
+export async function renderBatchReceipts(paymentIds: string[]) {
+  const pages: string[] = [];
+  for (const id of paymentIds) pages.push(await receiptHtml(id));
+  const head = /^[\s\S]*?<body>/.exec(pages[0])![0];
+  const bodies = pages.map((h) => h.replace(/^[\s\S]*?<body>/, "").replace(/<\/body>[\s\S]*$/, ""));
+  return htmlToPdf(head + bodies.map((b, i) => `<section style="${i < bodies.length - 1 ? "page-break-after:always" : ""}">${b}</section>`).join("") + "</body></html>");
 }
 
 /** Bus seat map: A4, the 2+2 layout with seat numbers and names, one page per bus. */

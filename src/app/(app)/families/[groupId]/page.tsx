@@ -31,6 +31,14 @@ export default async function FamilyPage({ params }: { params: Promise<{ groupId
   const agents = await db.agent.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const today = formatDate(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())));
   const cur = fam.members.find((m) => m.price != null)?.currency ?? "USD";
+  // payments recorded for the whole family at once: one batch each, with a link that prints every member's receipt together
+  const batchMap = new Map<string, { id: string; paidAt: Date; currency: typeof cur; total: number; count: number }>();
+  for (const r of fam.members.flatMap((m) => m.receipts)) {
+    if (!r.batchId || r.kind !== "PAYMENT") continue;
+    const b = batchMap.get(r.batchId) ?? { id: r.batchId, paidAt: r.paidAt, currency: r.currency, total: 0, count: 0 };
+    b.total = Math.round((b.total + r.amount) * 100) / 100; b.count += 1; batchMap.set(r.batchId, b);
+  }
+  const batches = [...batchMap.values()].sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime());
 
   return (
     <div className="space-y-4">
@@ -70,6 +78,19 @@ export default async function FamilyPage({ params }: { params: Promise<{ groupId
           </tbody>
         </table>
       </section>
+      {batches.length > 0 && (
+        <section className="card space-y-2">
+          <h2 className="font-bold">دفعات الأسرة</h2>
+          <ul className="space-y-1 text-sm">
+            {batches.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>{formatDate(b.paidAt)}</span><b>{formatMoney(b.total, b.currency)}</b><span className="text-brand-mid">{b.count} وصولات (لكل فرد وصله)</span>
+                <a className="underline" href={`/api/payments/batch/${b.id}/receipts`}>طباعة كل وصولات الدفعة (PDF)</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {wp && (
         <section className="card space-y-2">
           <h2 className="font-bold">استلام دفعة للأسرة</h2>

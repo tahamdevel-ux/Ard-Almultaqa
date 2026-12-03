@@ -6,7 +6,7 @@ import { AuthError, requirePermission } from "@/server/auth";
 import { addPayment, cancelBooking, moveToTrip, setBookingPrice, addAgentPayment } from "@/server/payments";
 import { parseDate } from "@/domain/dates";
 
-export type FormState = { error?: string; ok?: boolean; receiptNo?: number; parts?: number };
+export type FormState = { error?: string; ok?: boolean; receiptNo?: number; parts?: number; batchId?: string };
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const touch = (id: string) => revalidatePath(`/bookings/${id}`);
 const METHODS = ["CASH", "TRANSFER", "CARD", "OTHER"] as const;
@@ -44,7 +44,7 @@ export async function recordPayment(bookingId: string, kind: "PAYMENT" | "REFUND
 }
 
 /** A lump-sum payment the agent made: split over his bookings that still owe (see addAgentPayment). */
-export async function recordAgentPayment(_p: FormState & { parts?: number }, f: FormData): Promise<FormState & { parts?: number }> {
+export async function recordAgentPayment(_p: FormState, f: FormData): Promise<FormState> {
   return guard("payments.record", async (u) => {
     const paidAt = parseDate(s(f, "paidAt"));
     if (!paidAt) return { error: "تاريخ الدفعة غير صحيح (DD/MM/YYYY)" };
@@ -53,7 +53,7 @@ export async function recordAgentPayment(_p: FormState & { parts?: number }, f: 
       amount: Number(s(f, "amount").replace(/,/g, "")), currency: s(f, "currency") === "IQD" ? "IQD" : "USD",
       rate: s(f, "rate") ? Number(s(f, "rate")) : null, method, paidAt, note: s(f, "note"), tripId: s(f, "tripId") || undefined });
     revalidatePath("/accounts"); revalidatePath("/agents");
-    return r.ok ? { ok: true, receiptNo: r.receiptNo, parts: r.parts } : { error: r.error };
+    return r.ok ? { ok: true, receiptNo: r.receiptNo, parts: r.parts, batchId: r.batchId } : { error: r.error };
   });
 }
 
