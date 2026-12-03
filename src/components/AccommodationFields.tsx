@@ -5,7 +5,7 @@ import { computePrice } from "@/domain/pricing";
 import type { TripActionState } from "@/app/(app)/trips/actions";
 
 export type HotelOpt = { id: string; name: string; city: "MAKKAH" | "MADINAH" };
-export type AccValues = { makkahHotelId: string; madinahHotelId: string; roomType: string; makkahRoomNo: string; madinahRoomNo: string; officeRoom?: string; tripRole?: string; housing?: string; food?: string; sarf?: string };
+export type AccValues = { makkahHotelId: string; madinahHotelId: string; roomType: string; makkahRoomNo: string; madinahRoomNo: string; officeRoom?: string; tripRole?: string; housing?: string; food?: string; sarf?: string; installments?: string };
 export type PricedHotel = { id: string; name: string };
 /** Price table of one priced hotel (USD), for the live price line. */
 export type PriceTables = Record<string, { prices: Record<string, number>; noHousing: number | null }>;
@@ -40,6 +40,15 @@ export function AccommodationFields({ hotels, values, onChange, idPrefix = "acc"
         <select id={`${idPrefix}-food`} name={"food" + nameSuffix} className="input" {...pick("food", "1")}>
           <option value="1">مع طعام</option><option value="0">بدون طعام</option>
         </select></div>
+      <div className="flex items-end pb-2">
+        {/* a hidden «0» first, so an unticked box still says «not by installments» (the check box adds «1») */}
+        <input type="hidden" name={"installments" + nameSuffix} value="0" />
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-bold" htmlFor={`${idPrefix}-installments`}>
+          <input id={`${idPrefix}-installments`} type="checkbox" name={"installments" + nameSuffix} value="1" className="h-4 w-4"
+            {...(onChange ? { checked: values.installments === "1", onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...values, installments: e.target.checked ? "1" : "0" }) } : { defaultChecked: values.installments === "1" })} />
+          أقساط
+        </label>
+      </div>
       {air && <div><label className="label" htmlFor={`${idPrefix}-sarf`}>التصريف</label>
         <select id={`${idPrefix}-sarf`} name={"sarf" + nameSuffix} className="input" {...pick("sarf", "COMPANY")}>
           <option value="COMPANY">تصريف الشركة</option><option value="PILGRIM">تصريف المعتمر (يُضاف إلى السعر)</option>

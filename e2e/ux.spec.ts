@@ -267,3 +267,26 @@ test("a family member can be added later from the pilgrim's row: «إضافة ف
   await expect(page.locator("select[name^='headOf__']")).toHaveValue(/.+/);
   await expect(page.locator("input[name=tripIds]:checked")).toHaveCount(1);
 });
+
+test("«أقساط» check box: tick it in the accommodation editor and the row shows the marker", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("tbody tr[data-href]").first();
+  const chip = row.locator(".chip", { hasText: "أقساط" });
+  const box = row.getByLabel("أقساط");
+  const setTo = async (on: boolean) => {
+    await row.getByText("تعديل التسكين").click();
+    if ((await box.isChecked()) !== on) await box.setChecked(on);
+    await row.getByRole("button", { name: "حفظ التسكين" }).click();
+    await expect(box).toHaveCount(0); // the popover closes after a save
+  };
+  await setTo(false); // start from a known state
+  await expect(chip).toHaveCount(0);
+  await setTo(true);
+  await expect(chip).toHaveCount(1);
+  await setTo(false);
+  await expect(chip).toHaveCount(0);
+});

@@ -21,6 +21,8 @@ export type Accommodation = {
   housing?: string;
   /** "1" with food / "0" without; undefined = unchanged */
   food?: string;
+  /** "1" pays by installments (اقساط) / "0" not; undefined = unchanged */
+  installments?: string;
   /** air: "PILGRIM" = تصريف المعتمر (added to the due), "COMPANY" = تصريف الشركة; undefined = unchanged */
   sarf?: string;
 };
@@ -32,13 +34,14 @@ const CITY_LABEL: Record<City, string> = { MAKKAH: "مكة", MADINAH: "المد�
 export function accommodationForTrip(f: FormData, tripId: string): Accommodation | undefined {
   const g = (k: string) => String(f.get(`${k}__${tripId}`) ?? "").trim();
   const a: Accommodation = { makkahHotelId: g("makkahHotelId") || null, madinahHotelId: g("madinahHotelId") || null, roomType: g("roomType") || null, makkahRoomNo: g("makkahRoomNo"), madinahRoomNo: g("madinahRoomNo"), officeRoom: g("officeRoom"), tripRole: g("tripRole"), ...opt(f, tripId) };
-  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
+  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.installments !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
 }
 
 function opt(f: FormData, tripId?: string) {
   const sfx = tripId ? `__${tripId}` : "";
   const o = (k: string) => (f.has(k + sfx) ? String(f.get(k + sfx) ?? "").trim() : undefined);
-  return { housing: o("housing"), food: o("food"), sarf: o("sarf") };
+  const last = (k: string) => (f.has(k + sfx) ? String(f.getAll(k + sfx).pop() ?? "").trim() : undefined); // a check box sends «0» (hidden) then «1» when ticked
+  return { housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments") };
 }
 
 export class AccommodationError extends Error {}
@@ -88,6 +91,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
     if (a.madinahHotelId !== undefined) data.madinahHotelId = a.madinahHotelId || null;
     if (a.roomType) data.roomType = a.roomType;
     if (a.food !== undefined) data.withFood = a.food !== "0";
+    if (a.installments !== undefined) data.installments = a.installments === "1";
     if (a.housing !== undefined) data.noHousing = a.housing === "NO";
     if (a.sarf !== undefined) data.sarfByPilgrim = a.sarf === "PILGRIM";
     const offered = await tx.tripHotel.findMany({ where: { tripId }, include: { prices: true } });

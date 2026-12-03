@@ -314,6 +314,7 @@ model Booking {
   tripHotelId String?   // the priced Makkah hotel of this pilgrim on this trip
   tripHotel   TripHotel? @relation(fields: [tripHotelId], references: [id])
   noHousing   Boolean   @default(false) // بدون سكن: fixed price, no bed, sits in his head of family's office room
+  installments Boolean  @default(false) // the pilgrim pays by installments (اقساط): a marker
   withFood    Boolean   @default(true)
   sarfByPilgrim Boolean @default(false) // air: تصريف المعتمر (amount added to the due) instead of تصريف الشركة
   sarfAmount  Decimal   @default(0) @db.Decimal(14, 2) // the تصريف amount included in priceAmount

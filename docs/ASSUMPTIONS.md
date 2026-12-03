@@ -214,3 +214,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## The same Excel columns for land and air trips (Dec 3)
 - The extra columns (English surname between the name and the passport number, notes when allowed, food, hotel, housing type, phone, gender, agent, passport expiry, birth date) are one shared definition used by the bus list (land) and the flight list (air, «قائمة ركاب الطيران»). Order of the air list: #, Name as in passport, الاسم بالعربي, اللقب بالإنكليزي, رقم الجواز, وسيلة النقل, then the shared columns. The internal rooming Excel (office template) already serves both kinds. The printed PDFs stay narrow.
+
+## «أقساط» check box (Dec 3)
+- A check box «أقساط» next to the food / housing choices of a pilgrim in a trip (new pilgrim form, «إضافة معتمر» dialog on the trip page, «تعديل التسكين» of a row, and the bulk-free single edit). It is only a marker (`Booking.installments`, default false): it changes no price, rule or total. Shown as a gray chip «أقساط» under the price in the trip table and next to the title of the booking page. An unticked box still sends «0» (hidden field) so unticking works; other edits never reset it. It is per trip booking and is not carried over by «حفظ وإضافة جديد».
