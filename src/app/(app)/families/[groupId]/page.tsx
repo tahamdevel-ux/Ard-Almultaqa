@@ -50,7 +50,7 @@ export default async function FamilyPage({ params }: { params: Promise<{ groupId
       </div>
       <section className="card overflow-x-auto p-0">
         <table className="w-full">
-          <thead><tr>{["الاسم", "الغرفة", "السعر", "المدفوع", "المتبقي", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+          <thead><tr>{["الاسم", "الغرفة", "السعر", "المدفوع", "المتبقي", "الوصولات", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>
             {fam.members.map((m) => (
               <tr key={m.bookingId} data-href={`/bookings/${m.bookingId}`}>
@@ -59,6 +59,11 @@ export default async function FamilyPage({ params }: { params: Promise<{ groupId
                 <td className="td">{m.price == null ? <span className="chip chip-warn">بلا سعر</span> : formatMoney(m.price, m.currency)}</td>
                 <td className="td">{formatMoney(m.paid, m.currency)}</td>
                 <td className="td">{m.balance == null ? "—" : formatMoney(m.balance, m.currency)}</td>
+                <td className="td text-sm">
+                  {m.receipts.length ? m.receipts.map((r) => (
+                    <a key={r.id} className="me-2 inline-block underline" href={`/api/payments/${r.id}/receipt`} title={r.kind === "REFUND" ? "وصل استرداد" : "وصل دفعة"}>وصل {r.receiptNo}{r.kind === "REFUND" ? " (استرداد)" : ""}</a>
+                  )) : <span className="text-brand-mid">—</span>}
+                </td>
                 <td className="td"><Link className="underline" href={`/bookings/${m.bookingId}`}>حسابه</Link></td>
               </tr>
             ))}

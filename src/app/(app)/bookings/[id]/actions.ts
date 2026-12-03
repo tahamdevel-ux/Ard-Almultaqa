@@ -6,7 +6,7 @@ import { AuthError, requirePermission } from "@/server/auth";
 import { addPayment, cancelBooking, moveToTrip, setBookingPrice, addAgentPayment } from "@/server/payments";
 import { parseDate } from "@/domain/dates";
 
-export type FormState = { error?: string; ok?: boolean; receiptNo?: number };
+export type FormState = { error?: string; ok?: boolean; receiptNo?: number; parts?: number };
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const touch = (id: string) => revalidatePath(`/bookings/${id}`);
 const METHODS = ["CASH", "TRANSFER", "CARD", "OTHER"] as const;

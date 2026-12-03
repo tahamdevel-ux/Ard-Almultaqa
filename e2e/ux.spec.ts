@@ -346,3 +346,16 @@ test("accounts: a payment the agent made as a lump sum is recorded without choos
   await page.getByRole("link", { name: "دفعة معتمر" }).click();
   await expect(page.getByLabel("المعتمر والرحلة *")).toBeVisible();
 });
+
+test("family account: a payment for the whole family gives every member his own receipt, listed in the «الوصولات» column", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const fam = page.getByRole("link", { name: "حساب الأسرة" }).first();
+  test.skip((await fam.count()) === 0, "no family in the demo trip");
+  await fam.click();
+  await page.waitForURL(/\/families\//);
+  await expect(page.getByRole("columnheader", { name: "الوصولات" })).toBeVisible();
+});

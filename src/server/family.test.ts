@@ -41,6 +41,13 @@ describe("family account", () => {
     const pays = await db.payment.findMany({ where: { bookingId: { in: ids } }, orderBy: { receiptNo: "asc" } });
     expect(pays.map((p) => p.amount)).toEqual([1000, 500]);
     expect(new Set(pays.map((p) => p.receiptNo)).size).toBe(2);
+    // the family page lists each member's own receipts, and the result says how many members were paid
+    expect((r as { parts?: number }).parts).toBe(2);
+    const acc = (await familyAccount(g.id))!;
+    const byBooking = new Map(acc.members.map((m) => [m.bookingId, m.receipts]));
+    expect(byBooking.get(ids[0])!.map((x) => x.receiptNo)).toEqual([pays[0].receiptNo]);
+    expect(byBooking.get(ids[1])!.map((x) => x.receiptNo)).toEqual([pays[1].receiptNo]);
+    expect(byBooking.get(ids[2])).toEqual([]); // nothing was paid for him
   });
 
   it("refuses more than the family still owes", async () => {

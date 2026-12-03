@@ -142,7 +142,7 @@ export async function moveToTrip(user: SessionUser, bookingId: string, targetTri
   });
 }
 
-export interface FamilyMember { bookingId: string; pilgrimName: string; isHead: boolean; price: number | null; currency: Currency; paid: number; balance: number | null; roomType: string | null }
+export interface FamilyMember { bookingId: string; pilgrimName: string; isHead: boolean; price: number | null; currency: Currency; paid: number; balance: number | null; roomType: string | null; receipts: { id: string; receiptNo: number; kind: PaymentKind }[] }
 
 /** Everyone in a FAMILY group (active bookings): each keeps his own booking and price; the family account is their sum. */
 export async function familyAccount(groupId: string) {
@@ -157,7 +157,8 @@ export async function familyAccount(groupId: string) {
       const b = m.booking;
       const pays = b.payments.map((x) => ({ kind: x.kind, credited: Number(x.credited) }));
       const p = b.pilgrim;
-      return { bookingId: b.id, pilgrimName: [p.firstName, p.fatherName, p.grandfatherName, p.familyName].filter(Boolean).join(" "), isHead: m.isHead, price: b.priceAmount, currency: b.priceCurrency, paid: paidTotal(pays), balance: balance(b.priceAmount, pays), roomType: b.roomType };
+      return { bookingId: b.id, pilgrimName: [p.firstName, p.fatherName, p.grandfatherName, p.familyName].filter(Boolean).join(" "), isHead: m.isHead, price: b.priceAmount, currency: b.priceCurrency, paid: paidTotal(pays), balance: balance(b.priceAmount, pays), roomType: b.roomType,
+        receipts: [...b.payments].sort((x, y) => x.receiptNo - y.receiptNo).map((x) => ({ id: x.id, receiptNo: x.receiptNo, kind: x.kind })) };
     })
     .sort((a, b) => Number(b.isHead) - Number(a.isHead));
   const totals = new Map<Currency, { price: number; paid: number; balance: number }>();
@@ -176,7 +177,7 @@ export async function familyAccount(groupId: string) {
 export async function addFamilyPayment(
   user: SessionUser, groupId: string,
   input: { amount: number; currency: Currency; rate?: number | null; method: PaymentMethod; paidAt: Date; note?: string; source?: PaymentSource; sourceAgentId?: string | null },
-): Promise<Result> {
+): Promise<Result & { parts?: number }> {
   const fam = await familyAccount(groupId);
   if (!fam) return fail("الأسرة غير موجودة");
   const priced = fam.members.filter((m) => m.price != null && m.balance != null && m.balance > 0.005);
@@ -199,7 +200,7 @@ export async function addFamilyPayment(
   const head = fam.members.find((m) => m.isHead);
   const note = [`دفعة أسرة${head ? ` ${head.pilgrimName}` : ""}`, input.note].filter(Boolean).join(" — ");
   // all members' payments commit together or not at all
-  return atomic(async (tx) => {
+  const done = await atomic(async (tx) => {
     let firstReceipt: number | undefined;
     for (const part of plan) {
       const r = await addPaymentTx(tx, user, part.bookingId, { kind: "PAYMENT", amount: part.amount, currency: input.currency, rate: input.rate, method: input.method, paidAt: input.paidAt, note, source: input.source, sourceAgentId: input.sourceAgentId });
@@ -208,6 +209,7 @@ export async function addFamilyPayment(
     }
     return { ok: true, receiptNo: firstReceipt };
   });
+  return done.ok ? { ...done, parts: plan.length } : done;
 }
 
 /**
