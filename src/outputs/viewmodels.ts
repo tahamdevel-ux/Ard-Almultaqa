@@ -1,3 +1,4 @@
+import { AGE_LABELS } from "@/domain/pricing";
 import { db } from "@/server/db";
 import { getSetting } from "@/server/settings";
 import { fullNameAr, fullNameEn, tripleNameAr } from "@/server/pilgrims";
@@ -6,7 +7,7 @@ import { GENDER_LABELS } from "@/lib/labels";
 import type { RoomTypeKey } from "@/domain/rooming";
 
 /** The extra columns of the Excel passenger lists (bus list and flight list): the same for land and air trips. */
-function pilgrimExtras(b: { withFood: boolean; noHousing: boolean; roomType: string | null; agent: { name: string } | null; tripHotel: { hotel: { localName: string | null; officialName: string } } | null;
+function pilgrimExtras(b: { ageGroup: "ADULT" | "CHILD" | "INFANT"; withFood: boolean; noHousing: boolean; roomType: string | null; agent: { name: string } | null; tripHotel: { hotel: { localName: string | null; officialName: string } } | null;
   pilgrim: { healthNotes: string | null; phone: string | null; gender: "MALE" | "FEMALE"; passportExpiry: Date; birthDate: Date; enSurname: string } }) {
   const p = b.pilgrim;
   return {
@@ -14,7 +15,7 @@ function pilgrimExtras(b: { withFood: boolean; noHousing: boolean; roomType: str
     food: b.withFood ? "مع طعام" : "بدون طعام",
     hotel: b.tripHotel ? b.tripHotel.hotel.localName ?? b.tripHotel.hotel.officialName : "",
     housing: b.noHousing ? "بدون سكن" : b.roomType ? ROOM_TYPE_LABELS[b.roomType as RoomTypeKey] ?? "" : "",
-    phone: p.phone ?? "", gender: GENDER_LABELS[p.gender], agent: b.agent?.name ?? "",
+    phone: p.phone ?? "", gender: GENDER_LABELS[p.gender], ageGroup: AGE_LABELS[b.ageGroup], agent: b.agent?.name ?? "",
     passportExpiry: formatDate(p.passportExpiry), birth: formatDate(p.birthDate), surnameEn: p.enSurname,
   };
 }
