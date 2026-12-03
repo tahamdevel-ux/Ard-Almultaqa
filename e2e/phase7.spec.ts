@@ -164,7 +164,7 @@ test("archive a trip (hidden from lists and pickers, read-only) and search insid
     await page.waitForURL(/\/pilgrims\?.*saved=/);
   }
   await page.goto(tripUrl);
-  await expect(page.locator("tbody tr", { hasText: "بحث الأول" })).toContainText("📝");
+  await expect(page.locator("tbody tr", { hasText: "بحث الأول" })).toContainText("مريض سكر"); // the notes column shows the note itself
   // live search inside the trip
   await page.getByLabel("بحث داخل الرحلة").fill(`d${RUN}2`.toUpperCase());
   await expect(page.locator("tbody tr", { hasText: "بحث الثاني" })).toBeVisible();
