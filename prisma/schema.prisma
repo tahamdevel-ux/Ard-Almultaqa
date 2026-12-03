@@ -76,6 +76,11 @@ enum RoomType {
   SEXT
   SEPT
 }
+enum AgeGroup {
+  ADULT
+  CHILD
+  INFANT
+}
 enum GroupKind {
   FAMILY
   COMPANIONS
@@ -223,6 +228,8 @@ model Trip {
   routeText     String?      // طريق الانطلاق
   sequenceNo    String?      // التسلسل
   foodDefault   Boolean       @default(true) // default food option of its pilgrims (with food)
+  childDiscount Decimal?      @db.Decimal(14, 2) // optional: USD taken off the price of a CHILD (طفل) of this trip
+  infantDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of an INFANT (رضيع) of this trip
   noFoodDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of a pilgrim WITHOUT food (empty = no discount)
   sarfAmount    Decimal?      @db.Decimal(14, 2) // air trips: تصريف amount in USD, added to the due of a pilgrim who chose تصريف المعتمر
   agentCommission Decimal?    @db.Decimal(14, 2) // fixed agent commission per non-cancelled pilgrim, USD (empty = غير محدد)
@@ -314,6 +321,7 @@ model Booking {
   tripHotelId String?   // the priced Makkah hotel of this pilgrim on this trip
   tripHotel   TripHotel? @relation(fields: [tripHotelId], references: [id])
   noHousing   Boolean   @default(false) // بدون سكن: fixed price, no bed, sits in his head of family's office room
+  ageGroup    AgeGroup  @default(ADULT) // بالغ / طفل / رضيع: the trip may take an amount off the price of a child or an infant
   installments Boolean  @default(false) // the pilgrim pays by installments (اقساط): a marker
   installmentMonths Int? // with installments: the plan, 11 or 15 months
   withFood    Boolean   @default(true)

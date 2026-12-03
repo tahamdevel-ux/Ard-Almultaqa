@@ -15,7 +15,7 @@ import { TRIP_ROLE_LABELS } from "@/domain/tripRoles";
 import { busLabel, dateRangeLabel, tripLabel } from "@/lib/tripLabel";
 import { DeleteBusButton } from "@/components/BusTools";
 import { AddPilgrimDialog } from "@/components/AddPilgrimDialog";
-import { computePrice } from "@/domain/pricing";
+import { computePrice, priceAdjust, discountParts, AGE_LABELS } from "@/domain/pricing";
 import { seatsLabel, vacancyLabel } from "@/domain/labels";
 import { TransportCell } from "@/components/TransportCell";
 import { effectiveMode, transportText } from "@/domain/transport";
@@ -116,7 +116,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         </div>
         <div className="flex items-center gap-2">
           {bw && can(user.role, "pilgrims.write") && !archived && <Link className="btn" href={`/pilgrims/new?trip=${trip.id}&returnTo=${encodeURIComponent(`/trips/${trip.id}`)}`}><Icon name="plus" size={16} />معتمر جديد</Link>}
-          {bw && <AddPilgrimDialog tripId={trip.id} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} defaults={{ makkahHotelId: trip.makkahHotelId ?? "", madinahHotelId: trip.madinahHotelId ?? "" }} />}
+          {bw && <AddPilgrimDialog tripId={trip.id} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childDiscount={trip.childDiscount} infantDiscount={trip.infantDiscount} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} defaults={{ makkahHotelId: trip.makkahHotelId ?? "", madinahHotelId: trip.madinahHotelId ?? "" }} />}
           <RowMenu label="إجراءات الرحلة">
             {w && <Link className="menu-item" href={`/trips/${trip.id}/edit`}>تعديل الرحلة</Link>}
             {can(user.role, "outputs.view") && <Link className="menu-item" href={`/trips/${trip.id}/prints`}>المطبوعات</Link>}
@@ -200,6 +200,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link className="font-bold text-ink hover:text-brand" href={`/pilgrims/${b.pilgrimId}`}>{fullNameAr(b.pilgrim)}</Link>
                         {grp && grp.kind === "FAMILY" && grp.head === b.id && <HeadTag />}
+                        {b.ageGroup !== "ADULT" && <span className="chip chip-gray">{AGE_LABELS[b.ageGroup]}</span>}
                         {links.get(b.id) && <LinkDot colorIdx={links.get(b.id)!.colorIdx} note={links.get(b.id)!.note} withNames={links.get(b.id)!.with} />}
                         {b.tripRole && <span className="chip chip-warn">{TRIP_ROLE_LABELS[b.tripRole]}</span>}
                         {seeNotes && (b.pilgrim.healthNotes ?? "").trim() && <span title={b.pilgrim.healthNotes ?? ""} aria-label={`ملاحظة: ${b.pilgrim.healthNotes}`} tabIndex={0} role="img" className="cursor-help text-base">📝</span>}
@@ -218,8 +219,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     </td>
                     <td className="td">
                       {accWrite ? (
-                        <AccommodationEditor action={setAccommodation.bind(null, trip.id, b.id)} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} summary={accSummary}
-                          values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), sarf: b.sarfByPilgrim ? "PILGRIM" : "COMPANY", tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
+                        <AccommodationEditor action={setAccommodation.bind(null, trip.id, b.id)} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childDiscount={trip.childDiscount} infantDiscount={trip.infantDiscount} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} summary={accSummary}
+                          values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", ageGroup: b.ageGroup, installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), sarf: b.sarfByPilgrim ? "PILGRIM" : "COMPANY", tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
                       ) : <div className="text-sm">{accSummary}</div>}
                     </td>
                     <td className="td">
@@ -235,7 +236,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                               if (b.priceManual) return <span className="chip chip-gray" title="سعر مكتوب يدوياً">يدوي</span>;
                               const th = tripHotels.find((h) => h.id === b.tripHotelId);
                               if (!th) return null;
-                              const rr = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType: (b.roomType as never) ?? null, noHousing: b.noHousing, sarfByPilgrim: b.sarfByPilgrim, sarfAmount: trip.sarfAmount, withFood: b.withFood, noFoodDiscount: trip.noFoodDiscount });
+                              const rr = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType: (b.roomType as never) ?? null, noHousing: b.noHousing, sarfByPilgrim: b.sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust(b, trip) });
                               return rr.ok && rr.amount !== b.priceAmount ? <span className="chip chip-warn" title={`جدول الفندق يعطي ${formatMoney(rr.amount, "USD")}`}>≠ الجدول</span> : null;
                             })()}
                           </div>
@@ -246,10 +247,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     )}
                     {money && (() => {
                       // «الخصم»: what was taken off this pilgrim's price and why (today: no food; a hand-typed price carries no automatic discount)
-                      const cut = !b.withFood && !b.priceManual && b.priceAmount != null ? trip.noFoodDiscount ?? 0 : 0;
+                      const parts = !b.priceManual && b.priceAmount != null ? discountParts(b, trip) : [];
                       return (
                         <td className="td text-sm">
-                          {cut > 0 ? <><div className="font-bold text-emerald-800">{formatMoney(cut, "USD")}</div><div className="text-xs text-brand-mid">خصم: بدون طعام</div></> : <span className="text-brand-mid">—</span>}
+                          {parts.length ? parts.map((p) => <div key={p.reason}><div className="font-bold text-emerald-800">{formatMoney(p.amount, "USD")}</div><div className="text-xs text-brand-mid">خصم: {p.reason}</div></div>) : <span className="text-brand-mid">—</span>}
                         </td>
                       );
                     })()}
@@ -372,7 +373,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
       {money && pw && (
         <section className="card space-y-2">
           <h2 className="font-bold">الطعام والتصريف وعمولة الوكيل</h2>
-          <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount }}
+          <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childDiscount: trip.childDiscount, infantDiscount: trip.infantDiscount }}
             agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} />
         </section>
       )}

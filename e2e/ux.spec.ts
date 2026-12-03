@@ -297,3 +297,24 @@ test("«أقساط» check box: tick it in the accommodation editor and the row 
   await setTo(false);
   await expect(chip).toHaveCount(0);
 });
+
+test("age group: «طفل» / «رضيع» chosen in the accommodation editor shows a marker on the row", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("tbody tr[data-href]").first();
+  const setTo = async (v: string) => {
+    await row.getByText("تعديل التسكين").click();
+    await row.getByLabel("الفئة").selectOption(v);
+    await row.getByRole("button", { name: "حفظ التسكين" }).click();
+    await expect(row.getByLabel("الفئة")).toHaveCount(0); // closes after the save
+  };
+  await setTo("INFANT");
+  await expect(row.locator(".chip", { hasText: /^رضيع$/ })).toHaveCount(1);
+  await setTo("CHILD");
+  await expect(row.locator(".chip", { hasText: /^طفل$/ })).toHaveCount(1);
+  await setTo("ADULT");
+  await expect(row.locator(".chip", { hasText: /^(طفل|رضيع)$/ })).toHaveCount(0);
+});

@@ -1,3 +1,4 @@
+import { AGE_LABELS, discountParts, totalDiscount } from "@/domain/pricing";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -52,7 +53,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     <div className="space-y-4">
       <Breadcrumbs items={[{ label: "الرحلات", href: "/trips" }, { label: tripLabel(b.trip), href: `/trips/${b.tripId}` }, { label: "حساب الحجز" }]} />
       <div>
-        <h1 className="page-title">حساب الحجز — {fullNameAr(b.pilgrim)}{b.installments && <span className="chip chip-gray ms-2 align-middle text-sm">أقساط · {b.installmentMonths ?? 11} شهر</span>}</h1>
+        <h1 className="page-title">حساب الحجز — {fullNameAr(b.pilgrim)}{b.ageGroup !== "ADULT" && <span className="chip chip-gray ms-2 align-middle text-sm">{AGE_LABELS[b.ageGroup]}</span>}{b.installments && <span className="chip chip-gray ms-2 align-middle text-sm">أقساط · {b.installmentMonths ?? 11} شهر</span>}</h1>
         <p className="text-sm text-brand-mid">
           <Link className="underline" href={`/pilgrims/${b.pilgrimId}`}>ملف المعتمر</Link> · <Link className="underline" href={`/trips/${b.tripId}`}>{tripLabel(b.trip)}</Link>
           {b.agent && ` · الوكيل: ${b.agent.name}`} · الحالة: {b.status === "ACTIVE" ? "فعّال" : b.status === "CANCELLED" ? `ملغى (${b.cancelReason})` : "منقول إلى رحلة أخرى"}
@@ -67,11 +68,12 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
 
       {b.priceAmount != null && (() => {
         const th = b.tripHotel, table = th ? (b.noHousing ? th.noHousingPrice : th.prices.find((p) => p.roomType === b.roomType)?.amount) : null;
-        const foodCut = b.withFood ? 0 : b.trip.noFoodDiscount ?? 0; // the trip's optional «بدون طعام» discount
+        const parts = discountParts(b, b.trip); // the trip's optional discounts: no food, child, infant
+        const foodCut = totalDiscount(b, b.trip);
         const expected = table == null ? null : Math.max(0, Math.round((table + b.sarfAmount - foodCut) * 100) / 100);
         return (
           <p className={"text-xs " + (b.priceManual || (expected != null && expected !== b.priceAmount) ? "alert-warn" : "text-brand-mid")}>
-            {th && table != null ? `جدول الفندق: ${th.hotel.localName ?? th.hotel.officialName} — ${b.noHousing ? "بدون سكن" : ROOM_TYPE_LABELS[b.roomType as keyof typeof ROOM_TYPE_LABELS]} ${formatMoney(table, "USD")}${b.sarfAmount ? ` + تصريف ${formatMoney(b.sarfAmount, "USD")}` : ""}${foodCut ? ` − خصم بدون طعام ${formatMoney(foodCut, "USD")}` : ""} = ${formatMoney(expected!, "USD")}` : "لا يوجد سعر في جدول فنادق الرحلة لهذا الحجز."}
+            {th && table != null ? `جدول الفندق: ${th.hotel.localName ?? th.hotel.officialName} — ${b.noHousing ? "بدون سكن" : ROOM_TYPE_LABELS[b.roomType as keyof typeof ROOM_TYPE_LABELS]} ${formatMoney(table, "USD")}${b.sarfAmount ? ` + تصريف ${formatMoney(b.sarfAmount, "USD")}` : ""}${parts.map((p) => ` − خصم ${p.reason} ${formatMoney(p.amount, "USD")}`).join("")} = ${formatMoney(expected!, "USD")}` : "لا يوجد سعر في جدول فنادق الرحلة لهذا الحجز."}
             {b.priceManual ? " — السعر الحالي مكتوب يدوياً ولا يتغير مع الجدول." : expected != null && expected !== b.priceAmount ? " — السعر الحالي يختلف عن الجدول." : ""}
           </p>
         );

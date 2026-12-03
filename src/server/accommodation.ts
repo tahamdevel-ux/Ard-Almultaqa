@@ -4,7 +4,7 @@ import { withTripLock } from "./buses";
 import { assignOfficeRooms, gatherFamilyOfBooking, placeInRoomByLabel } from "@/officeRooms/service";
 import { busRoleConflict } from "./buses";
 import { isTripRole, type TripRole } from "@/domain/tripRoles";
-import { computePrice, type RoomKind } from "@/domain/pricing";
+import { computePrice, type RoomKind, priceAdjust, type AgeGroup } from "@/domain/pricing";
 import { checkNoHousing } from "./tripHotels";
 import { canPlace, ROOM_BEDS, type Occupant } from "@/domain/rooming";
 
@@ -23,6 +23,8 @@ export type Accommodation = {
   food?: string;
   /** "1" pays by installments (اقساط) / "0" not; undefined = unchanged */
   installments?: string;
+  /** "ADULT" | "CHILD" | "INFANT"; undefined = unchanged */
+  ageGroup?: string;
   /** the plan when installments are on: "11" or "15" (months); undefined = unchanged (11 for a new plan) */
   installmentMonths?: string;
   /** air: "PILGRIM" = تصريف المعتمر (added to the due), "COMPANY" = تصريف الشركة; undefined = unchanged */
@@ -36,14 +38,14 @@ const CITY_LABEL: Record<City, string> = { MAKKAH: "مكة", MADINAH: "المد�
 export function accommodationForTrip(f: FormData, tripId: string): Accommodation | undefined {
   const g = (k: string) => String(f.get(`${k}__${tripId}`) ?? "").trim();
   const a: Accommodation = { makkahHotelId: g("makkahHotelId") || null, madinahHotelId: g("madinahHotelId") || null, roomType: g("roomType") || null, makkahRoomNo: g("makkahRoomNo"), madinahRoomNo: g("madinahRoomNo"), officeRoom: g("officeRoom"), tripRole: g("tripRole"), ...opt(f, tripId) };
-  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.installments !== undefined || a.installmentMonths !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
+  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.installments !== undefined || a.installmentMonths !== undefined || a.ageGroup !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
 }
 
 function opt(f: FormData, tripId?: string) {
   const sfx = tripId ? `__${tripId}` : "";
   const o = (k: string) => (f.has(k + sfx) ? String(f.get(k + sfx) ?? "").trim() : undefined);
   const last = (k: string) => (f.has(k + sfx) ? String(f.getAll(k + sfx).pop() ?? "").trim() : undefined); // a check box sends «0» (hidden) then «1» when ticked
-  return { housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments"), installmentMonths: o("installmentMonths") };
+  return { housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments"), installmentMonths: o("installmentMonths"), ageGroup: o("ageGroup") };
 }
 
 export class AccommodationError extends Error {}
@@ -93,6 +95,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
     if (a.madinahHotelId !== undefined) data.madinahHotelId = a.madinahHotelId || null;
     if (a.roomType) data.roomType = a.roomType;
     if (a.food !== undefined) data.withFood = a.food !== "0";
+    if (a.ageGroup !== undefined) data.ageGroup = a.ageGroup === "INFANT" ? "INFANT" : a.ageGroup === "CHILD" ? "CHILD" : "ADULT";
     if (a.installments !== undefined || a.installmentMonths !== undefined) {
       const on = a.installments !== undefined ? a.installments === "1" : b.installments;
       const asked = a.installmentMonths === "15" ? 15 : a.installmentMonths === "11" ? 11 : null;
@@ -119,7 +122,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       }
       if (!th && (noHousing || roomType) && !b.priceManual && b.priceAmount == null) throw new RollbackError("اختر فندق مكة — هو الذي يحدد السعر");
       if (th && !b.priceManual && (noHousing || roomType)) { // a price typed by hand is never recomputed
-        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, withFood: a.food !== undefined ? a.food !== "0" : b.withFood, noFoodDiscount: trip.noFoodDiscount });
+        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup: (a.ageGroup ?? b.ageGroup) as AgeGroup }, trip) });
         if (!r.ok) throw new RollbackError(r.error);
         data.priceAmount = r.amount; data.sarfAmount = r.sarf; data.priceCurrency = "USD";
       }

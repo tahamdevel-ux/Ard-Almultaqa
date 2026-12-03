@@ -4,7 +4,7 @@ import type { SessionUser } from "./auth";
 import { auditChanges } from "./audit";
 import { assignOfficeRooms, freeOfficeBeds } from "@/officeRooms/service";
 import { balance, checkPayment, floorCents, isMoney, paidTotal, round2 } from "@/domain/money";
-import { computePrice, type RoomKind } from "@/domain/pricing";
+import { computePrice, type RoomKind, priceAdjust } from "@/domain/pricing";
 
 type Tx = DbTx;
 export type Result = { ok: true; id?: string; receiptNo?: number } | { ok: false; error: string };
@@ -45,7 +45,7 @@ export async function setBookingPrice(
       const th = before.tripHotelId ? await tx.tripHotel.findUnique({ where: { id: before.tripHotelId }, include: { prices: true } }) : null;
       const rt = (input.roomType ?? before.roomType ?? null) as RoomKind | null;
       if (th) {
-        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType: rt, noHousing: before.noHousing, sarfByPilgrim: before.sarfByPilgrim, sarfAmount: trip.sarfAmount, withFood: before.withFood, noFoodDiscount: trip.noFoodDiscount });
+        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType: rt, noHousing: before.noHousing, sarfByPilgrim: before.sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust(before, trip) });
         if (r.ok) { amount = r.amount; sarf = r.sarf; } else return fail(r.error);
       } else return fail("اختر فندق مكة المسعّر للمعتمر أو اكتب السعر يدوياً");
     }

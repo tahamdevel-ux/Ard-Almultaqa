@@ -61,4 +61,23 @@ describe("«بدون طعام» discount of the trip", () => {
     expect((await db.booking.findUniqueOrThrow({ where: { id: a } })).priceAmount).toBe(470);
     expect((await db.booking.findUniqueOrThrow({ where: { id: manual } })).priceAmount).toBe(444);
   });
+
+  it("child / infant: the trip's amount comes off, follows an age-group change, stays out of the price audit's differences", async () => {
+    const { h, t, mk } = await setup(25);
+    await db.trip.update({ where: { id: t.id }, data: { childDiscount: 50, infantDiscount: 100 } });
+    const a = await mk(), b = await mk();
+    await applyAccommodation(t.id, a, { makkahHotelId: h.id, roomType: "DOUBLE", food: "1", ageGroup: "INFANT" } as never);
+    await applyAccommodation(t.id, b, { makkahHotelId: h.id, roomType: "DOUBLE", food: "0", ageGroup: "CHILD" } as never);
+    const price = async (id: string) => (await db.booking.findUniqueOrThrow({ where: { id } })).priceAmount;
+    expect(await price(a)).toBe(400); // 500 - infant 100
+    expect(await price(b)).toBe(425); // 500 - child 50 - no food 25
+    await applyAccommodation(t.id, a, { ageGroup: "ADULT" } as never);
+    expect(await price(a)).toBe(500);
+    await applyAccommodation(t.id, a, { ageGroup: "CHILD" } as never);
+    expect(await price(a)).toBe(450);
+    const audit = await auditTripPrices(t.id);
+    expect(audit.differs).toBe(0);
+    expect(audit.groups).toHaveLength(0);
+    expect((await db.booking.findUniqueOrThrow({ where: { id: b } })).ageGroup).toBe("CHILD");
+  });
 });
