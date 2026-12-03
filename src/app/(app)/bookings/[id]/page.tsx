@@ -52,7 +52,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
     <div className="space-y-4">
       <Breadcrumbs items={[{ label: "الرحلات", href: "/trips" }, { label: tripLabel(b.trip), href: `/trips/${b.tripId}` }, { label: "حساب الحجز" }]} />
       <div>
-        <h1 className="page-title">حساب الحجز — {fullNameAr(b.pilgrim)}{b.installments && <span className="chip chip-gray ms-2 align-middle text-sm">أقساط</span>}</h1>
+        <h1 className="page-title">حساب الحجز — {fullNameAr(b.pilgrim)}{b.installments && <span className="chip chip-gray ms-2 align-middle text-sm">أقساط · {b.installmentMonths ?? 11} شهر</span>}</h1>
         <p className="text-sm text-brand-mid">
           <Link className="underline" href={`/pilgrims/${b.pilgrimId}`}>ملف المعتمر</Link> · <Link className="underline" href={`/trips/${b.tripId}`}>{tripLabel(b.trip)}</Link>
           {b.agent && ` · الوكيل: ${b.agent.name}`} · الحالة: {b.status === "ACTIVE" ? "فعّال" : b.status === "CANCELLED" ? `ملغى (${b.cancelReason})` : "منقول إلى رحلة أخرى"}

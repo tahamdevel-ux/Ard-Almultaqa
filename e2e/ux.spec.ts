@@ -276,7 +276,7 @@ test("«أقساط» check box: tick it in the accommodation editor and the row 
   await page.waitForLoadState("networkidle");
   const row = page.locator("tbody tr[data-href]").first();
   const chip = row.locator(".chip", { hasText: "أقساط" });
-  const box = row.getByLabel("أقساط");
+  const box = row.getByLabel("أقساط", { exact: true });
   const setTo = async (on: boolean) => {
     await row.getByText("تعديل التسكين").click();
     if ((await box.isChecked()) !== on) await box.setChecked(on);
@@ -287,6 +287,13 @@ test("«أقساط» check box: tick it in the accommodation editor and the row 
   await expect(chip).toHaveCount(0);
   await setTo(true);
   await expect(chip).toHaveCount(1);
+  await expect(chip).toContainText("11 شهر"); // the default plan
+  // the plan: 15 months
+  await row.getByText("تعديل التسكين").click();
+  await row.getByLabel("مدة الأقساط").selectOption("15");
+  await row.getByRole("button", { name: "حفظ التسكين" }).click();
+  await expect(box).toHaveCount(0);
+  await expect(chip).toContainText("15 شهر");
   await setTo(false);
   await expect(chip).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { computePrice } from "@/domain/pricing";
 import type { TripActionState } from "@/app/(app)/trips/actions";
 
 export type HotelOpt = { id: string; name: string; city: "MAKKAH" | "MADINAH" };
-export type AccValues = { makkahHotelId: string; madinahHotelId: string; roomType: string; makkahRoomNo: string; madinahRoomNo: string; officeRoom?: string; tripRole?: string; housing?: string; food?: string; sarf?: string; installments?: string };
+export type AccValues = { makkahHotelId: string; madinahHotelId: string; roomType: string; makkahRoomNo: string; madinahRoomNo: string; officeRoom?: string; tripRole?: string; housing?: string; food?: string; sarf?: string; installments?: string; installmentMonths?: string };
 export type PricedHotel = { id: string; name: string };
 /** Price table of one priced hotel (USD), for the live price line. */
 export type PriceTables = Record<string, { prices: Record<string, number>; noHousing: number | null }>;
@@ -48,6 +48,11 @@ export function AccommodationFields({ hotels, values, onChange, idPrefix = "acc"
             {...(onChange ? { checked: values.installments === "1", onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...values, installments: e.target.checked ? "1" : "0" }) } : { defaultChecked: values.installments === "1" })} />
           أقساط
         </label>
+        {(onChange ? values.installments === "1" : true) && (
+          <select aria-label="مدة الأقساط" name={"installmentMonths" + nameSuffix} className="input ms-2 w-28 py-1 text-sm" {...(onChange ? { value: values.installmentMonths || "11", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange({ ...values, installmentMonths: e.target.value }) } : { defaultValue: values.installmentMonths || "11" })}>
+            <option value="11">11 شهر</option><option value="15">15 شهر</option>
+          </select>
+        )}
       </div>
       {air && <div><label className="label" htmlFor={`${idPrefix}-sarf`}>التصريف</label>
         <select id={`${idPrefix}-sarf`} name={"sarf" + nameSuffix} className="input" {...pick("sarf", "COMPANY")}>

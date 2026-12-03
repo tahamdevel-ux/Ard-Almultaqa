@@ -15,8 +15,8 @@ const person = (no: string) => ({ firstName: "ن", fatherName: "ب", grandfather
 
 describe("«أقساط» check box", () => {
   it("the form sends «0» (hidden) and «1» when ticked: the last value wins; a form without the field leaves it unchanged", () => {
-    const f = new FormData(); f.append("installments__t1", "0"); f.append("installments__t1", "1");
-    expect(accommodationForTrip(f, "t1")?.installments).toBe("1");
+    const f = new FormData(); f.append("installments__t1", "0"); f.append("installments__t1", "1"); f.append("installmentMonths__t1", "15");
+    expect(accommodationForTrip(f, "t1")).toMatchObject({ installments: "1", installmentMonths: "15" });
     const g = new FormData(); g.append("installments__t1", "0");
     expect(accommodationForTrip(g, "t1")?.installments).toBe("0");
     expect(accommodationForTrip(new FormData(), "t1")).toBeUndefined();
@@ -29,7 +29,15 @@ describe("«أقساط» check box", () => {
     expect((await db.booking.findUniqueOrThrow({ where: { id } })).installments).toBe(true);
     await applyAccommodation(t.id, id, { food: "0" } as never); // another field only
     expect((await db.booking.findUniqueOrThrow({ where: { id } })).installments).toBe(true);
+    const plan = async () => { const x = await db.booking.findUniqueOrThrow({ where: { id } }); return [x.installments, x.installmentMonths]; };
+    expect(await plan()).toEqual([true, 11]); // ticked without a plan: 11 months
+    await applyAccommodation(t.id, id, { installments: "1", installmentMonths: "15" } as never);
+    expect(await plan()).toEqual([true, 15]);
+    await applyAccommodation(t.id, id, { food: "1" } as never);
+    expect(await plan()).toEqual([true, 15]); // other edits keep the plan
+    await applyAccommodation(t.id, id, { installments: "1", installmentMonths: "7" } as never);
+    expect(await plan()).toEqual([true, 15]); // only 11 or 15 exist: anything else leaves the plan as it was
     await applyAccommodation(t.id, id, { installments: "0" } as never);
-    expect((await db.booking.findUniqueOrThrow({ where: { id } })).installments).toBe(false);
+    expect(await plan()).toEqual([false, null]);
   });
 });

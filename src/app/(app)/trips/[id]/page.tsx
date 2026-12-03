@@ -219,7 +219,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     <td className="td">
                       {accWrite ? (
                         <AccommodationEditor action={setAccommodation.bind(null, trip.id, b.id)} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} summary={accSummary}
-                          values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", installments: b.installments ? "1" : "0", sarf: b.sarfByPilgrim ? "PILGRIM" : "COMPANY", tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
+                          values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), sarf: b.sarfByPilgrim ? "PILGRIM" : "COMPANY", tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
                       ) : <div className="text-sm">{accSummary}</div>}
                     </td>
                     <td className="td">
@@ -240,7 +240,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                             })()}
                           </div>
                         )}
-                        {b.installments && <div className="mt-0.5"><span className="chip chip-gray" title="يدفع بالأقساط">أقساط</span></div>}
+                        {b.installments && <div className="mt-0.5"><span className="chip chip-gray" title="يدفع بالأقساط">أقساط · {b.installmentMonths ?? 11} شهر</span></div>}
                         <div className="mt-0.5 text-xs"><Link className={"underline " + ((bal ?? 0) > 0 ? "font-bold text-red-700" : "text-brand-mid")} href={`/bookings/${b.id}`}>{bal == null ? "فتح الحساب" : (bal ?? 0) > 0 ? `متبقٍ ${formatMoney(bal, b.priceCurrency)}` : "مسدّد"}</Link></div>
                       </td>
                     )}

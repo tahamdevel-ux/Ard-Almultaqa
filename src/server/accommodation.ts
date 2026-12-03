@@ -23,6 +23,8 @@ export type Accommodation = {
   food?: string;
   /** "1" pays by installments (اقساط) / "0" not; undefined = unchanged */
   installments?: string;
+  /** the plan when installments are on: "11" or "15" (months); undefined = unchanged (11 for a new plan) */
+  installmentMonths?: string;
   /** air: "PILGRIM" = تصريف المعتمر (added to the due), "COMPANY" = تصريف الشركة; undefined = unchanged */
   sarf?: string;
 };
@@ -34,14 +36,14 @@ const CITY_LABEL: Record<City, string> = { MAKKAH: "مكة", MADINAH: "المد�
 export function accommodationForTrip(f: FormData, tripId: string): Accommodation | undefined {
   const g = (k: string) => String(f.get(`${k}__${tripId}`) ?? "").trim();
   const a: Accommodation = { makkahHotelId: g("makkahHotelId") || null, madinahHotelId: g("madinahHotelId") || null, roomType: g("roomType") || null, makkahRoomNo: g("makkahRoomNo"), madinahRoomNo: g("madinahRoomNo"), officeRoom: g("officeRoom"), tripRole: g("tripRole"), ...opt(f, tripId) };
-  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.installments !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
+  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.installments !== undefined || a.installmentMonths !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
 }
 
 function opt(f: FormData, tripId?: string) {
   const sfx = tripId ? `__${tripId}` : "";
   const o = (k: string) => (f.has(k + sfx) ? String(f.get(k + sfx) ?? "").trim() : undefined);
   const last = (k: string) => (f.has(k + sfx) ? String(f.getAll(k + sfx).pop() ?? "").trim() : undefined); // a check box sends «0» (hidden) then «1» when ticked
-  return { housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments") };
+  return { housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments"), installmentMonths: o("installmentMonths") };
 }
 
 export class AccommodationError extends Error {}
@@ -91,7 +93,12 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
     if (a.madinahHotelId !== undefined) data.madinahHotelId = a.madinahHotelId || null;
     if (a.roomType) data.roomType = a.roomType;
     if (a.food !== undefined) data.withFood = a.food !== "0";
-    if (a.installments !== undefined) data.installments = a.installments === "1";
+    if (a.installments !== undefined || a.installmentMonths !== undefined) {
+      const on = a.installments !== undefined ? a.installments === "1" : b.installments;
+      const asked = a.installmentMonths === "15" ? 15 : a.installmentMonths === "11" ? 11 : null;
+      data.installments = on;
+      data.installmentMonths = on ? asked ?? b.installmentMonths ?? 11 : null; // a plan is 11 or 15 months; 11 when nothing was said
+    }
     if (a.housing !== undefined) data.noHousing = a.housing === "NO";
     if (a.sarf !== undefined) data.sarfByPilgrim = a.sarf === "PILGRIM";
     const offered = await tx.tripHotel.findMany({ where: { tripId }, include: { prices: true } });
