@@ -329,3 +329,20 @@ test("trip table: the «ملاحظات» column (the notes written with the pilg
   await expect(head.getByText("ملاحظات", { exact: true })).toBeVisible();
   await expect(head.getByText("تنبيهات")).toHaveCount(0);
 });
+
+test("accounts: a payment the agent made as a lump sum is recorded without choosing a pilgrim", async ({ page }) => {
+  await login(page);
+  await page.goto("/accounts?tab=agents");
+  await page.locator("tbody tr[data-href]").first().click(); // the agent's pilgrims
+  await page.waitForURL(/tab=pilgrims.*agent=|agent=.*tab=pilgrims/);
+  await page.getByRole("link", { name: "تسجيل دفعة من هذا الوكيل" }).click();
+  await page.waitForURL(/\/accounts\/pay\?agent=/);
+  await expect(page.getByLabel("الوكيل *")).not.toHaveValue(""); // the agent is already chosen
+  await expect(page.getByText("المتبقي على الوكيل بعد خصم عمولته")).toBeVisible();
+  await page.getByLabel("المبلغ *").fill("1");
+  await page.getByRole("button", { name: "تسجيل دفعة الوكيل" }).click();
+  await expect(page.getByText(/تم تسجيل دفعة الوكيل وتوزيعها على 1 معتمر/)).toBeVisible();
+  // and a payment of a pilgrim is still one tab away
+  await page.getByRole("link", { name: "دفعة معتمر" }).click();
+  await expect(page.getByLabel("المعتمر والرحلة *")).toBeVisible();
+});

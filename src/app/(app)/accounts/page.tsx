@@ -93,6 +93,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
             {(filterTrip || filterAgent) && (
               <span className="chip chip-gray">{filterTrip ? `الرحلة: ${tripLabel(filterTrip)}` : `الوكيل: ${filterAgent?.name}`} <Link className="underline" href={link({ trip: undefined, agent: undefined })}>إزالة</Link></span>
             )}
+            {filterAgent && <Link className="btn-secondary btn-sm" href={`/accounts/pay?agent=${filterAgent.id}`}>تسجيل دفعة من هذا الوكيل</Link>}
             <Link className={"rounded-lg border px-3 py-1.5 font-bold " + (f.onlyDue ? "bg-brand text-white" : "bg-white border-line text-brand-dark")}
               href={link({ trip: f.trip, agent: f.agent, due: f.onlyDue ? undefined : "1" })}>عليهم باقي فقط</Link>
           </div>

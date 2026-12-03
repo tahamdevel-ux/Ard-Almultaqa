@@ -22,6 +22,7 @@ export default async function AgentStatementPage({ params, searchParams }: { par
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">كشف حساب الوكيل: {agent.name}</h1>
         <div className="flex gap-2">
+          <Link className="btn" href={`/accounts/pay?agent=${id}`}>تسجيل دفعة من الوكيل</Link>
           <a className="btn-secondary" href={`/api/agents/${id}/statement?format=pdf${qs}`}>PDF</a>
           <a className="btn-secondary" href={`/api/agents/${id}/statement?format=xlsx${qs}`}>Excel</a>
           <Link href="/agents" className="btn-secondary">الوكلاء</Link>

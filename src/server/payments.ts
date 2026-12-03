@@ -4,7 +4,8 @@ import type { SessionUser } from "./auth";
 import { auditChanges } from "./audit";
 import { assignOfficeRooms, freeOfficeBeds } from "@/officeRooms/service";
 import { balance, checkPayment, floorCents, isMoney, paidTotal, round2 } from "@/domain/money";
-import { computePrice, type RoomKind, priceAdjust } from "@/domain/pricing";
+import { computePrice, type RoomKind, priceAdjust, resolveCommission } from "@/domain/pricing";
+import { commissionOverrides } from "./tripHotels";
 
 type Tx = DbTx;
 export type Result = { ok: true; id?: string; receiptNo?: number } | { ok: false; error: string };
@@ -207,4 +208,65 @@ export async function addFamilyPayment(
     }
     return { ok: true, receiptNo: firstReceipt };
   });
+}
+
+/**
+ * What an agent still owes the company, per booking: price − the agent's fixed commission − what was already received (USD), the oldest
+ * trip first. Bookings that owe nothing are left out. Same rule as the accounts screen and the agent statement.
+ */
+export async function agentOpenBookings(agentId: string, tripId?: string) {
+  const rows = await db.booking.findMany({
+    where: { agentId, status: "ACTIVE", deletedAt: null, priceAmount: { not: null }, trip: { deletedAt: null, ...(tripId ? { id: tripId } : {}) } },
+    include: { payments: true, trip: true, pilgrim: true },
+    orderBy: [{ trip: { createdAt: "asc" } }, { tripId: "asc" }, { createdAt: "asc" }],
+  });
+  const ov = await commissionOverrides(rows.map((r) => r.tripId));
+  return rows.map((b) => {
+    const price = b.priceAmount as number;
+    const commission = Math.min(resolveCommission(ov.get(`${b.tripId}:${agentId}`), b.trip.agentCommission), price);
+    const paid = paidTotal(creditsOf(b.payments));
+    return { bookingId: b.id, tripId: b.tripId, price, commission, paid, balance: round2(price - commission - paid), name: [b.pilgrim.firstName, b.pilgrim.fatherName, b.pilgrim.grandfatherName, b.pilgrim.familyName].filter(Boolean).join(" ") };
+  }).filter((r) => r.balance > 0.005);
+}
+
+/**
+ * A payment the agent made to the company (a lump sum, no single pilgrim): it is split over his bookings that still owe, oldest trip first,
+ * each up to what it owes after the commission. Every booking gets its own payment (source = agent) and receipt, so each pilgrim's account stays
+ * correct; everything commits together or not at all. `tripId` limits it to one trip.
+ */
+export async function addAgentPayment(
+  user: SessionUser, agentId: string,
+  input: { amount: number; currency: Currency; rate?: number | null; method: PaymentMethod; paidAt: Date; note?: string; tripId?: string },
+): Promise<Result & { parts?: number }> {
+  const agent = await db.agent.findFirst({ where: { id: agentId, deletedAt: null } });
+  if (!agent) return fail("الوكيل غير موجود");
+  if (!isMoney(input.amount) || input.amount <= 0) return fail("المبلغ يجب أن يكون رقماً أكبر من صفر (حتى خانتين عشريتين)");
+  if (input.currency !== "USD" && (!input.rate || input.rate <= 0 || !Number.isInteger(input.rate))) return fail("أدخل سعر الصرف (دينار لكل دولار) وقت التسديد");
+  const open = await agentOpenBookings(agentId, input.tripId || undefined);
+  if (!open.length) return fail("لا يوجد متبقٍ على هذا الوكيل" + (input.tripId ? " في هذه الرحلة" : ""));
+  const rate = input.rate ?? 0;
+  // the most each booking can take, in the payment's own currency (down to the cent)
+  const capacity = (usd: number) => floorCents(input.currency === "USD" ? usd : usd * rate);
+  const plan: { bookingId: string; amount: number }[] = [];
+  let left = input.amount;
+  for (const b of open) {
+    if (left <= 0) break;
+    const take = round2(Math.min(left, capacity(b.balance)));
+    if (take > 0) { plan.push({ bookingId: b.bookingId, amount: take }); left = round2(left - take); }
+  }
+  if (left > 0.004) {
+    const total = round2(open.reduce((n, b) => n + b.balance, 0));
+    return fail(`المبلغ أكبر من المتبقي على الوكيل (${total.toLocaleString("en-US")}$ بعد العمولة)`);
+  }
+  const note = [`دفعة وكيل ${agent.name}`, input.note].filter(Boolean).join(" — ");
+  const r = await atomic(async (tx) => {
+    let firstReceipt: number | undefined;
+    for (const part of plan) {
+      const x = await addPaymentTx(tx, user, part.bookingId, { kind: "PAYMENT", amount: part.amount, currency: input.currency, rate: input.rate, method: input.method, paidAt: input.paidAt, note, source: "AGENT", sourceAgentId: agentId });
+      if (!x.ok) throw new Abort(x);
+      firstReceipt ??= x.receiptNo;
+    }
+    return { ok: true, receiptNo: firstReceipt } as Result;
+  });
+  return r.ok ? { ...r, parts: plan.length } : r;
 }
