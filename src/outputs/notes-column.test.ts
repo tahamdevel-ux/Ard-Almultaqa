@@ -33,6 +33,11 @@ describe("pilgrim notes in the bus list and the flight list", () => {
     expect(without.some((r) => r.includes("ملاحظات") || r.includes("يحتاج كرسياً متحركاً"))).toBe(false);
     const flight = await sheetRows(await renderFlightList(t.id, "xlsx", true));
     expect(flight.some((r) => r.includes("يحتاج كرسياً متحركاً"))).toBe(true);
+    // the air list has the same extra columns as the bus list
+    const fhead = flight.find((r) => r.includes("Name as in passport"))!;
+    expect(fhead).toEqual(["#", "Name as in passport", "الاسم بالعربي", "اللقب بالإنكليزي", "رقم الجواز", "وسيلة النقل", "ملاحظات", "الطعام", "الفندق", "نوع التسكين", "رقم الهاتف", "الجنس", "الوكيل", "تاريخ نفاذ الجواز", "تاريخ الميلاد"]);
+    const fperson = flight.find((r) => r.includes("يحتاج كرسياً متحركاً"))!;
+    expect(fperson).toEqual(expect.arrayContaining(["مع طعام", "ذكر", "01/01/2035", "01/01/1950", "B"]));
     // nobody has a note: no empty column even for allowed roles
     await db.pilgrim.updateMany({ data: { healthNotes: null } });
     const none = await sheetRows(await renderManifest(t.id, bus.id, "xlsx", true));

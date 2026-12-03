@@ -27,8 +27,7 @@ export async function renderManifest(tripId: string, busId: string, format: "pdf
     const cols: [string, number, (r: Row) => string | number][] = [
       ["المقعد", 8, (r) => r.seat], ["الاسم بالعربي", 34, (r) => r.nameAr], ["Name (passport)", 34, (r) => r.nameEn], ["اللقب بالإنكليزي", 18, (r) => r.surnameEn], ["رقم الجواز", 16, (r) => r.passportNo],
       ...(notes ? [["ملاحظات", 40, (r: Row) => r.notes] as [string, number, (r: Row) => string]] : []),
-      ["الطعام", 12, (r) => r.food], ["الفندق", 22, (r) => r.hotel], ["نوع التسكين", 14, (r) => r.housing], ["رقم الهاتف", 16, (r) => r.phone], ["الجنس", 8, (r) => r.gender],
-      ["الوكيل", 20, (r) => r.agent], ["تاريخ نفاذ الجواز", 16, (r) => r.passportExpiry], ["تاريخ الميلاد", 14, (r) => r.birth],
+      ...EXTRA_XLSX,
     ];
     return buildXlsx({ name: `باص ${d.bus.number}`, title: `${d.title} — ${d.meta}`, company: d.company as Company,
       columns: cols.map(([header, width]) => ({ header, width })), rows: d.rows.map((r) => cols.map(([, , get]) => get(r))) });
@@ -36,14 +35,26 @@ export async function renderManifest(tripId: string, busId: string, format: "pdf
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), info + table(headers, rows, [2, 3])));
 }
 
+type Extra = { notes: string; food: string; hotel: string; housing: string; phone: string; gender: string; agent: string; passportExpiry: string; birth: string };
+/** The Excel columns after the notes, the same in the bus list (land) and the flight list (air): food, hotel, housing, phone, gender, agent, passport expiry, birth date. */
+const EXTRA_XLSX: [string, number, (r: Extra) => string][] = [
+  ["الطعام", 12, (r) => r.food], ["الفندق", 22, (r) => r.hotel], ["نوع التسكين", 14, (r) => r.housing], ["رقم الهاتف", 16, (r) => r.phone], ["الجنس", 8, (r) => r.gender],
+  ["الوكيل", 20, (r) => r.agent], ["تاريخ نفاذ الجواز", 16, (r) => r.passportExpiry], ["تاريخ الميلاد", 14, (r) => r.birth],
+];
+
 export async function renderFlightList(tripId: string, format: "pdf" | "xlsx", withNotes = false) {
   const d = await flightListData(tripId);
   const notes = withNotes && d.rows.some((r) => r.notes);
   const headers = ["#", "Name as in passport", "الاسم بالعربي", "رقم الجواز", "وسيلة النقل", ...(notes ? ["ملاحظات"] : [])];
   const rows = d.rows.map((r) => [r.n, r.nameEn, r.nameAr, r.passportNo, r.transport, ...(notes ? [r.notes] : [])]);
   if (format === "xlsx") {
-    return buildXlsx({ name: "Flight", title: `${d.title} — ${d.meta}`, company: d.company as Company,
-      columns: [{ header: headers[0], width: 6 }, { header: headers[1], width: 34 }, { header: headers[2], width: 34 }, { header: headers[3], width: 16 }, { header: headers[4], width: 26 }, ...(notes ? [{ header: headers[5], width: 40 }] : [])], rows });
+    // order: #, name as in the passport, Arabic name, English surname, passport number, transport, then notes (when allowed) and the shared columns
+    type Row = (typeof d.rows)[number];
+    const cols: [string, number, (r: Row) => string | number][] = [
+      ["#", 6, (r) => r.n], ["Name as in passport", 34, (r) => r.nameEn], ["الاسم بالعربي", 34, (r) => r.nameAr], ["اللقب بالإنكليزي", 18, (r) => r.surnameEn], ["رقم الجواز", 16, (r) => r.passportNo], ["وسيلة النقل", 26, (r) => r.transport],
+      ...(notes ? [["ملاحظات", 40, (r: Row) => r.notes] as [string, number, (r: Row) => string]] : []), ...EXTRA_XLSX,
+    ];
+    return buildXlsx({ name: "Flight", title: `${d.title} — ${d.meta}`, company: d.company as Company, columns: cols.map(([header, width]) => ({ header, width })), rows: d.rows.map((r) => cols.map(([, , get]) => get(r))) });
   }
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), table(headers, rows, [1, 3])));
 }

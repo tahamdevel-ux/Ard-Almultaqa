@@ -5,6 +5,20 @@ import { formatDate } from "@/domain/dates";
 import { GENDER_LABELS } from "@/lib/labels";
 import type { RoomTypeKey } from "@/domain/rooming";
 
+/** The extra columns of the Excel passenger lists (bus list and flight list): the same for land and air trips. */
+function pilgrimExtras(b: { withFood: boolean; noHousing: boolean; roomType: string | null; agent: { name: string } | null; tripHotel: { hotel: { localName: string | null; officialName: string } } | null;
+  pilgrim: { healthNotes: string | null; phone: string | null; gender: "MALE" | "FEMALE"; passportExpiry: Date; birthDate: Date; enSurname: string } }) {
+  const p = b.pilgrim;
+  return {
+    notes: (p.healthNotes ?? "").trim(),
+    food: b.withFood ? "مع طعام" : "بدون طعام",
+    hotel: b.tripHotel ? b.tripHotel.hotel.localName ?? b.tripHotel.hotel.officialName : "",
+    housing: b.noHousing ? "بدون سكن" : b.roomType ? ROOM_TYPE_LABELS[b.roomType as RoomTypeKey] ?? "" : "",
+    phone: p.phone ?? "", gender: GENDER_LABELS[p.gender], agent: b.agent?.name ?? "",
+    passportExpiry: formatDate(p.passportExpiry), birth: formatDate(p.birthDate), surnameEn: p.enSurname,
+  };
+}
+
 export async function manifestData(tripId: string, busId: string) {
   const [company, trip, bus] = await Promise.all([
     getSetting("company"),
@@ -18,16 +32,7 @@ export async function manifestData(tripId: string, busId: string) {
   });
   const rows = seats.map((s) => {
     const b = s.booking, p = b.pilgrim;
-    return {
-      seat: s.seatNo!, nameAr: fullNameAr(p), nameEn: fullNameEn(p),
-      passportNo: p.passportNo, notes: (p.healthNotes ?? "").trim(),
-      // the extra columns of the Excel list
-      food: b.withFood ? "مع طعام" : "بدون طعام",
-      hotel: b.tripHotel ? b.tripHotel.hotel.localName ?? b.tripHotel.hotel.officialName : "",
-      housing: b.noHousing ? "بدون سكن" : b.roomType ? ROOM_TYPE_LABELS[b.roomType as RoomTypeKey] ?? "" : "",
-      phone: p.phone ?? "", gender: GENDER_LABELS[p.gender], agent: b.agent?.name ?? "",
-      passportExpiry: formatDate(p.passportExpiry), birth: formatDate(p.birthDate), surnameEn: p.enSurname,
-    };
+    return { seat: s.seatNo!, nameAr: fullNameAr(p), nameEn: fullNameEn(p), passportNo: p.passportNo, ...pilgrimExtras(b) };
   });
   return { company, trip, bus, rows, title: `كشف الباص رقم ${bus.number}${bus.name ? ` — ${bus.name}` : ""}`, meta: joinMeta(tripMetaParts(trip)) };
 }
@@ -39,12 +44,12 @@ export async function flightListData(tripId: string) {
   ]);
   const bookings = await db.booking.findMany({
     where: { tripId, status: "ACTIVE", deletedAt: null },
-    include: { pilgrim: true, seat: { include: { car: true, bus: true, flight: true } } },
+    include: { pilgrim: true, agent: true, tripHotel: { include: { hotel: true } }, seat: { include: { car: true, bus: true, flight: true } } },
     orderBy: { createdAt: "asc" },
   });
   const rows = bookings.map((b, i) => ({
     n: i + 1, nameEn: fullNameEn(b.pilgrim), nameAr: fullNameAr(b.pilgrim), passportNo: b.pilgrim.passportNo,
-    transport: transportText(effectiveMode(b.transport, trip.transportType), b.seat), notes: (b.pilgrim.healthNotes ?? "").trim(),
+    transport: transportText(effectiveMode(b.transport, trip.transportType), b.seat), ...pilgrimExtras(b),
   }));
   const f = trip.flights[0];
   return { company, trip, rows, title: "قائمة ركاب الطيران", meta: joinMeta([...tripMetaParts(trip).slice(0, 1), f ? `${f.flightNo} ${f.airline ?? ""}`.trim() : null, ...tripMetaParts(trip).slice(1)]) };

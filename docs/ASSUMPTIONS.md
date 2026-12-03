@@ -211,3 +211,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## Adding a family member later (Dec 1)
 - Trip page, «⋯» menu of a pilgrim → «إضافة فرد لعائلته»: opens the new-pilgrim form in that trip with the same agent / hotel / room type / food and «تابع لـ» already set to him (or to his family head when he is a member). A pilgrim who is in no group yet becomes the head of a new FAMILY group when the new member is saved (a pilgrim already in a companions group cannot be chosen this way). The family then shares one office room (same rule as before). Two pilgrims who are already on the trip are linked with the bulk bar («جمعهم كعائلة»).
+
+## The same Excel columns for land and air trips (Dec 3)
+- The extra columns (English surname between the name and the passport number, notes when allowed, food, hotel, housing type, phone, gender, agent, passport expiry, birth date) are one shared definition used by the bus list (land) and the flight list (air, «قائمة ركاب الطيران»). Order of the air list: #, Name as in passport, الاسم بالعربي, اللقب بالإنكليزي, رقم الجواز, وسيلة النقل, then the shared columns. The internal rooming Excel (office template) already serves both kinds. The printed PDFs stay narrow.
