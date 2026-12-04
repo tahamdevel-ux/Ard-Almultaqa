@@ -396,3 +396,20 @@ test("trip table: the «الوكيل» filter shows how many pilgrims each agent
   await filter.selectOption("");
   await expect(rows).toHaveCount(all);
 });
+
+test("sequence numbers: a «#» column numbers the pilgrims 1, 2, 3… in the trip table and inside each trip of the pilgrims list", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("#pilgrims thead").getByText("#", { exact: true })).toBeVisible();
+  const seq = await page.locator("#pilgrims tbody td[data-seq]").allTextContents();
+  expect(seq.map(Number)).toEqual(seq.map((_, i) => i + 1));
+  await page.goto("/pilgrims");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("thead").getByText("#", { exact: true })).toBeVisible();
+  // every trip section starts again at 1 and goes up one by one
+  const sections = await page.locator("tbody").evaluateAll((bodies) => bodies.map((b) => [...b.querySelectorAll("td[data-seq]")].map((c) => Number(c.textContent))));
+  for (const s of sections) expect(s).toEqual(s.map((_, i) => i + 1));
+});

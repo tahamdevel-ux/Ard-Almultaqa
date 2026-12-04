@@ -109,19 +109,20 @@ export default async function PilgrimsPage({ searchParams }: { searchParams: Pro
       <div className="card overflow-x-auto p-0 md:overflow-visible">
         <table className="rt w-full">
           <thead><tr>
-            <SortTh col="name" lp={lp}>الاسم</SortTh><th className="th md:sticky md:top-[3.75rem]">English</th><SortTh col="passport" lp={lp}>الجواز</SortTh>
+            <th className="th w-10 text-center md:sticky md:top-[3.75rem]">#</th><SortTh col="name" lp={lp}>الاسم</SortTh><th className="th md:sticky md:top-[3.75rem]">English</th><SortTh col="passport" lp={lp}>الجواز</SortTh>
             <th className="th md:sticky md:top-[3.75rem]">الجنس</th><th className="th md:sticky md:top-[3.75rem]">الهاتف</th><th className="th md:sticky md:top-[3.75rem]">الوكيل</th><SortTh col="expiry" lp={lp}>انتهاء الجواز</SortTh>
           </tr></thead>
           {ordered.map((g) => (
             <tbody key={g.trip?.id ?? "none"}>
               <tr className="bg-brand-light">
-                <th colSpan={7} className="px-3 py-2 text-start text-sm font-bold text-brand-dark">
+                <th colSpan={8} className="px-3 py-2 text-start text-sm font-bold text-brand-dark">
                   {g.trip ? (<><Link className="underline" href={`/trips/${g.trip.id}`}>{tripLabel(g.trip)}</Link> <span className="font-normal text-brand-mid">· {dateRangeLabel(g.trip.departDate, g.trip.returnDate)}</span></>) : "بدون رحلة"}
                   <span className="ms-2 font-normal text-brand-mid">({g.list.length})</span>
                 </th>
               </tr>
-              {g.list.map((p) => (
+              {g.list.map((p, idx) => (
                 <tr key={p.id} data-href={`/pilgrims/${p.id}?${rt}`} className={"hover:bg-canvas " + (p.id === saved ? "saved-row" : "")}>
+                  <td className="td text-center text-sm font-bold text-brand-mid" data-seq>{idx + 1}</td>
                   <td className="td"><Link className="font-bold text-brand underline" href={`/pilgrims/${p.id}?${rt}`}>{fullNameAr(p)}</Link>{p.bookings.find((b) => b.tripId === g.trip?.id)?.groups.some((x) => x.isHead) && <HeadTag />}{showRooms && (() => { const r = p.bookings.find((b) => b.tripId === g.trip?.id)?.officeMember?.officeRoom; return r ? <span className="chip chip-gray ms-2" title="غرفة المكتب" dir="ltr">{roomLabel(r)}</span> : null; })()}</td>
                   <td className="td ltr">{fullNameEn(p)}</td>
                   <td className="td ltr">{p.passportNo}</td>
@@ -133,7 +134,7 @@ export default async function PilgrimsPage({ searchParams }: { searchParams: Pro
               ))}
             </tbody>
           ))}
-          {ordered.length === 0 && <tbody><tr><td className="td text-center text-brand-mid" colSpan={7}>لا توجد نتائج</td></tr></tbody>}
+          {ordered.length === 0 && <tbody><tr><td className="td text-center text-brand-mid" colSpan={8}>لا توجد نتائج</td></tr></tbody>}
         </table>
       </div>
       {truncated && <p className="text-sm text-brand-mid">عُرض أحدث {LIMIT} معتمر فقط — استخدم البحث لتضييق النتائج.</p>}

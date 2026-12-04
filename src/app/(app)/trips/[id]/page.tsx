@@ -177,10 +177,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         <div className="overflow-x-auto md:overflow-visible">
           <table className="rt w-full">
             <thead><tr>
-              <th className="th w-10">{bw ? <SelectAllBox /> : <span className="sr-only">تحديد</span>}</th><th className="th">المعتمر</th><th className="th">المجموعة</th><th className="th">التسكين</th><th className="th">النقل</th>{money && <th className="th">السعر / المتبقي</th>}{money && <th className="th">الخصم</th>}{seeNotes && <th className="th min-w-[10rem]">ملاحظات</th>}<th className="th w-12"><span className="sr-only">إجراءات</span></th>
+              <th className="th w-10">{bw ? <SelectAllBox /> : <span className="sr-only">تحديد</span>}</th><th className="th w-10 text-center">#</th><th className="th">المعتمر</th><th className="th">المجموعة</th><th className="th">التسكين</th><th className="th">النقل</th>{money && <th className="th">السعر / المتبقي</th>}{money && <th className="th">الخصم</th>}{seeNotes && <th className="th min-w-[10rem]">ملاحظات</th>}<th className="th w-12"><span className="sr-only">إجراءات</span></th>
             </tr></thead>
             <tbody>
-              {shownRows.map((r) => {
+              {shownRows.map((r, idx) => {
                 const b = r.booking, gid = groupOf(r);
                 const grp = gid ? groups.get(gid) : undefined;
                 const roomOf = (c: "MAKKAH" | "MADINAH") => b.rooms.find((x) => x.city === c)?.room;
@@ -205,6 +205,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                 return (
                   <tr key={b.id} data-href={`/pilgrims/${b.pilgrimId}`}>
                     <td className="td">{bw && <input form="groupform" type="checkbox" name="bookingIds" value={b.id} aria-label={`تحديد ${fullNameAr(b.pilgrim)}`} className="h-4 w-4" />}</td>
+                    <td className="td text-center text-sm font-bold text-brand-mid" data-seq>{idx + 1}</td>
                     <td className="td">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link className="font-bold text-ink hover:text-brand" href={`/pilgrims/${b.pilgrimId}`}>{fullNameAr(b.pilgrim)}</Link>
@@ -283,7 +284,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                   </tr>
                 );
               })}
-              {shownRows.length === 0 && <tr><td colSpan={8}><EmptyState icon={<Icon name="inbox" size={36} />} text={rows.length === 0 ? "لا يوجد معتمرون في هذه الرحلة بعد — اضغط «إضافة معتمر»" : "لا توجد نتائج بهذا البحث"} /></td></tr>}
+              {shownRows.length === 0 && <tr><td colSpan={9}><EmptyState icon={<Icon name="inbox" size={36} />} text={rows.length === 0 ? "لا يوجد معتمرون في هذه الرحلة بعد — اضغط «إضافة معتمر»" : "لا توجد نتائج بهذا البحث"} /></td></tr>}
             </tbody>
           </table>
         </div>

@@ -242,3 +242,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 ## Pilgrims of different agents in one room (Dec 4)
 - A room may hold pilgrims of several agents. The warning «الغرفة لا تناسب …» no longer looks at the agent (it still warns for gender, room type and hotel). Where the room's label has an agent's letter, it is only a label; nobody is moved because of it.
 - Every pilgrim of an agent is written «الاسم / الوكيل» (e.g. محمد احمد / حج سهيل) on the rooming board (cards and table), in the internal rooming PDF and in the office-template Excel; a pilgrim without an agent shows his name alone.
+
+## Sequence numbers (Dec 5)
+- A «#» column to the right of the name: in the pilgrims table of a trip (1, 2, 3… over the rows shown, so a filter renumbers) and in the pilgrims list (numbered again from 1 inside each trip section). It is only a row counter for reading and counting; it is not stored and has nothing to do with the Hay'a «التسلسل».
