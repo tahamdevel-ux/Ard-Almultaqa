@@ -10,7 +10,7 @@ async function wipe() {
   await db.bookingLinkMember.deleteMany(); await db.bookingLink.deleteMany();
   await db.officeRoomMember.deleteMany(); await db.officeRoom.deleteMany(); await db.auditLog.deleteMany(); await db.seatAssignment.deleteMany();
   await db.bookingGroupMember.deleteMany(); await db.familyGroup.deleteMany(); await db.booking.deleteMany(); await db.bus.deleteMany();
-  await db.tripHotelPrice.deleteMany(); await db.tripHotel.deleteMany(); await db.trip.deleteMany(); await db.pilgrim.deleteMany(); await db.hotel.deleteMany();
+  await db.tripHotelPrice.deleteMany(); await db.tripHotel.deleteMany(); await db.trip.deleteMany(); await db.pilgrim.deleteMany(); await db.hotel.deleteMany(); await db.agent.deleteMany();
 }
 beforeEach(wipe); afterAll(wipe);
 let n = 0;
@@ -33,6 +33,9 @@ describe("internal rooming in the office template", () => {
     await db.$transaction((tx) => linkBookings(tx, { id: "u", name: "u" }, t.id, [ids[0], ids[7]], "أخوة"));
     for (let i = 0; i < 16; i++) await db.officeRoom.create({ data: { tripId: t.id, seq: 10 + i, capacity: 2, roomType: "DOUBLE", category: "MEN", tripHotelId: th.id } });
 
+    // pilgrims of an agent show «الاسم / الوكيل» in their cell
+    const agent = await db.agent.create({ data: { name: "حج سهيل", phones: [] } });
+    await db.booking.update({ where: { id: ids[0] }, data: { agentId: agent.id } });
     const buf = await renderOfficeRoomsTemplateXlsx(t.id);
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf as never);
     expect(wb.worksheets).toHaveLength(2); // 17 rooms
@@ -44,6 +47,9 @@ describe("internal rooming in the office template", () => {
     expect(String(s1.getCell("A3").value)).toBe("رمادا"); // the hotel: a cell of its own above the room
     expect(String(s1.getCell("A11").value)).toBe("غرفة الاختبار"); // the room's own name: the box below
     expect(String(s1.getCell("A10").value)).toContain(" + ");
+    const cells = [5, 6, 7, 8, 9, 10].map((r) => String(s1.getCell(`A${r}`).value ?? ""));
+    expect(cells.some((c) => c.endsWith(" / حج سهيل"))).toBe(true);
+    expect(cells.filter((c) => c.includes(" / ")).length).toBeGreaterThanOrEqual(1);
     // statistics: 16 rooms on the first sheet, 7 people (the 8th has no room), 1 seven-bed room
     expect(Number((s1.getCell("A25").value as { result?: number }).result ?? s1.getCell("A25").value)).toBe(16);
     expect(Number((s1.getCell("A26").value as { result?: number }).result ?? s1.getCell("A26").value)).toBe(7);

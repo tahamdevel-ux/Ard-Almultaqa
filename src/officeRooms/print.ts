@@ -36,7 +36,8 @@ export async function renderOfficeRoomsPdf(tripId: string): Promise<Buffer> {
   const [state, company] = await Promise.all([loadOfficeState(db, tripId), getSetting("company")]);
   const pilgrims = await db.pilgrim.findMany({ where: { id: { in: state.bookings.map((b) => b.pilgrimId) } } });
   const nameOf = new Map(pilgrims.map((p) => [p.id, tripleNameAr(p)]));
-  const bookingName = new Map(state.bookings.map((b) => [b.id, nameOf.get(b.pilgrimId) ?? ""]));
+  const agentName = new Map((await db.agent.findMany({ select: { id: true, name: true } })).map((a) => [a.id, a.name]));
+  const bookingName = new Map(state.bookings.map((b) => [b.id, `${nameOf.get(b.pilgrimId) ?? ""}${b.agentId && agentName.get(b.agentId) ? ` / ${agentName.get(b.agentId)}` : ""}`]));
   const agents = await db.agent.findMany({ where: { roomCode: { not: null } }, orderBy: { roomCode: "asc" } });
   const usedCodes = new Set(state.rooms.map((r) => r.code).filter(Boolean));
   const legend = [...agents.filter((a) => usedCodes.has(a.roomCode)).map((a) => `${a.roomCode} = ${a.officeName || a.name}`), "بدون حرف = مختلط"].join("  ·  ");

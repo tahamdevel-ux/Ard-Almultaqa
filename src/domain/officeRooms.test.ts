@@ -139,13 +139,13 @@ describe("warnings and summary (nobody is moved)", () => {
   });
 });
 
-describe("agent changed after the pilgrim was housed", () => {
-  it("a coded room warns when a member no longer belongs to that agent; nobody is moved", () => {
+describe("pilgrims of different agents in one room", () => {
+  it("no warning for a member whose agent is not the room's: a room may hold several agents", () => {
     const codes = new Map<string, string | null>([["A", "a"], ["B", "b"]]);
-    const stay = person({ agentId: "A" }), moved = person({ agentId: "B" });
-    expect(memberWarning({ category: "MEN", roomType: null, code: "a" }, stay, codes)).toBeNull();
-    expect(memberWarning({ category: "MEN", roomType: null, code: "a" }, moved, codes)).toBe(ROOM_MISFIT);
-    expect(memberWarning({ category: "MEN", roomType: null, code: null }, moved, codes)).toBeNull(); // plain rooms fit everybody
+    const stay = person({ agentId: "A" }), other = person({ agentId: "B" }), none = person({ agentId: null });
+    for (const m of [stay, other, none]) expect(memberWarning({ category: "MEN", roomType: null, code: "a" }, m, codes)).toBeNull();
+    // the other reasons still warn
+    expect(memberWarning({ category: "WOMEN", roomType: null, code: "a" }, other, codes)).toBe(ROOM_MISFIT);
   });
 });
 

@@ -139,7 +139,8 @@ export async function renderOfficeRoomsTemplateXlsx(tripId: string): Promise<Buf
     db.officeRoom.findMany({ where: { tripId }, select: { id: true, note: true } }),
     loadLinks(tripId),
   ]);
-  const nameOf = new Map(state.bookings.map((b) => [b.id, tripleNameAr(pilgrims.find((p) => p.id === b.pilgrimId)!)]));
+  const agentName = new Map((await db.agent.findMany({ select: { id: true, name: true } })).map((a) => [a.id, a.name]));
+  const nameOf = new Map(state.bookings.map((b) => [b.id, `${tripleNameAr(pilgrims.find((p) => p.id === b.pilgrimId)!)}${b.agentId && agentName.get(b.agentId) ? ` / ${agentName.get(b.agentId)}` : ""}`]));
   const hotelName = new Map(tripHotels.map((h) => [h.id, h.hotel.localName ?? h.hotel.officialName]));
   const roomNote = new Map(roomMeta.map((r) => [r.id, r.note ?? ""]));
 

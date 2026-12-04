@@ -83,8 +83,8 @@ export function OfficeBoard({ tripId, cards, pool, hotels, canEdit, canHotel, is
       {canEdit && !room?.locked && <input type="checkbox" className="h-4 w-4 flex-none" checked={sel.has(p.bookingId)} onChange={() => toggle(p.bookingId)} aria-label={`تحديد ${p.name}`} />}
       {room && <span className="w-4 flex-none text-xs text-brand-mid">{i + 1}</span>}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{p.name}{p.head && <HeadTag />}{p.link && <span className="ms-1 inline-flex items-center rounded-full px-1.5 text-[11px] font-bold text-white" style={{ background: linkColor(p.link.colorIdx) }} title={`ارتباط${p.link.note ? ` (${p.link.note})` : ""} مع: ${p.link.with.join("، ")}`}>🔗 {p.link.note ?? "ارتباط"}</span>}</span>
-        <span className="block truncate text-xs text-brand-mid">{[p.agent, p.group, p.noHousing && "بدون سكن", p.reason].filter(Boolean).join(" · ")}</span>
+        <span className="block truncate font-bold">{p.name}{p.agent && <span className="font-normal text-brand-dark"> / {p.agent}</span>}{p.head && <HeadTag />}{p.link && <span className="ms-1 inline-flex items-center rounded-full px-1.5 text-[11px] font-bold text-white" style={{ background: linkColor(p.link.colorIdx) }} title={`ارتباط${p.link.note ? ` (${p.link.note})` : ""} مع: ${p.link.with.join("، ")}`}>🔗 {p.link.note ?? "ارتباط"}</span>}</span>
+        <span className="block truncate text-xs text-brand-mid">{[p.group, p.noHousing && "بدون سكن", p.reason].filter(Boolean).join(" · ")}</span>
         {canHotel && hotels.length > 1 && !room?.locked && (
           <select aria-label={`فندق مكة لـ ${p.name}`} title="فندق مكة لهذا المعتمر وحده" className="mt-0.5 w-full max-w-[14rem] rounded border border-line bg-white px-1 py-0.5 text-xs" value={p.tripHotelId ?? ""}
             onChange={(e) => { const v = e.target.value; if (v) run(() => setPilgrimHotel(tripId, p.bookingId, v)); }}>
@@ -199,7 +199,7 @@ export function OfficeBoard({ tripId, cards, pool, hotels, canEdit, canHotel, is
                       <td className="td font-bold" dir="ltr">{c.locked ? "🔒 " : ""}{c.label}</td>
                       <td className="td text-sm">{hotelName(c.hotelId) || "—"}</td>
                       <td className="td text-sm">{c.typeLabel} · {CAT[c.category].label}{c.name && <div className="font-bold">«{c.name}»</div>}</td>
-                      <td className="td text-sm">{c.people.map((p, i) => <div key={p.bookingId} className={personMatches(p, f.q) ? "rounded bg-gold-light px-1" : ""}>{p.link && <span aria-label="ارتباط" title={`ارتباط مع: ${p.link.with.join("، ")}`} style={{ color: linkColor(p.link.colorIdx) }}>● </span>}{i + 1}. {p.name}{p.noHousing ? " (بدون سكن)" : ""}{p.warning ? " ⚠" : ""}</div>)}</td>
+                      <td className="td text-sm">{c.people.map((p, i) => <div key={p.bookingId} className={personMatches(p, f.q) ? "rounded bg-gold-light px-1" : ""}>{p.link && <span aria-label="ارتباط" title={`ارتباط مع: ${p.link.with.join("، ")}`} style={{ color: linkColor(p.link.colorIdx) }}>● </span>}{i + 1}. {p.name}{p.agent ? ` / ${p.agent}` : ""}{p.noHousing ? " (بدون سكن)" : ""}{p.warning ? " ⚠" : ""}</div>)}</td>
                       <td className="td"><span className={"chip " + (st === "full" ? "chip-ok" : st === "empty" ? "chip-gray" : "chip-warn")}>{st === "full" ? "ممتلئة" : st === "empty" ? "فارغة" : `${c.capacity - c.housed} شاغر`}</span></td>
                       <td className="td" colSpan={2}><HotelNos key={c.id + (c.makkahNo ?? "") + (c.madinahNo ?? "")} tripId={tripId} room={c} canEdit={canEdit} run={run} /></td>
                     </tr>

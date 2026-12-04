@@ -184,15 +184,15 @@ export function planAssignments(rooms: OfficeRoomState[], people: OfficePerson[]
   return plan;
 }
 
-/** Warning text when a member does not suit the room (gender or room type), else null. Never moves anyone. */
+/** Warning text when a member does not suit the room (gender, room type or hotel), else null. Never moves anyone. */
 export const ROOM_MISFIT = "الغرفة لا تناسب المعتمر";
 export function memberWarning(room: Pick<OfficeRoomState, "category" | "roomType"> & { code?: string | null; hotelId?: string | null }, m: OfficePerson, agentCodes?: Map<string, string | null>): string | null {
   if (room.category === "MEN" && m.gender === "FEMALE") return ROOM_MISFIT;
   if (room.category === "WOMEN" && m.gender === "MALE") return ROOM_MISFIT;
   if (!m.noHousing && m.roomType && room.roomType && m.roomType !== room.roomType) return ROOM_MISFIT;
   if (!m.noHousing && room.hotelId && m.hotelId && room.hotelId !== m.hotelId) return ROOM_MISFIT;
-  // the room carries an agent's code but this pilgrim no longer belongs to that agent (e.g. his agent was changed)
-  if (room.code && agentCodes && (m.agentId ? agentCodes.get(m.agentId) ?? null : null) !== room.code) return ROOM_MISFIT;
+  // the agent is NOT checked: a room may hold pilgrims of several agents (each name shows «الاسم / الوكيل»)
+  void agentCodes;
   return null;
 }
 

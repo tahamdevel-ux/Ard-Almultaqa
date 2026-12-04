@@ -238,3 +238,7 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## «الوكيل» filter in the trip table (Dec 4)
 - Above the pilgrims table of a trip, next to the search: a list «الوكيل: الكل (N)» with the trip's agents, each with the number of its pilgrims in this trip («بدون وكيل (n)» when some have none). Choosing one narrows the table (address parameter `agent`, combined with the search and the notes filter); the counts are the trip's totals and add up to N. The list is hidden when no pilgrim of the trip has an agent. The trip search box no longer rewrites the address when nothing was typed.
+
+## Pilgrims of different agents in one room (Dec 4)
+- A room may hold pilgrims of several agents. The warning «الغرفة لا تناسب …» no longer looks at the agent (it still warns for gender, room type and hotel). Where the room's label has an agent's letter, it is only a label; nobody is moved because of it.
+- Every pilgrim of an agent is written «الاسم / الوكيل» (e.g. محمد احمد / حج سهيل) on the rooming board (cards and table), in the internal rooming PDF and in the office-template Excel; a pilgrim without an agent shows his name alone.
