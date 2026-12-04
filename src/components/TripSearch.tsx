@@ -11,6 +11,7 @@ export function TripSearch({ placeholder }: { placeholder: string }) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
+    if (q.trim() === (sp.get("q") ?? "").trim()) return; // nothing typed: leave the address (and its other filters) alone
     const h = setTimeout(() => {
       const next = new URLSearchParams(sp.toString());
       if (q.trim()) next.set("q", q.trim()); else next.delete("q");

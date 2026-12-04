@@ -369,3 +369,30 @@ test("family account: a payment for the whole family gives every member his own 
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("application/pdf");
 });
+
+test("trip table: the «الوكيل» filter shows how many pilgrims each agent has in the trip and narrows the table", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  // the first trip that has pilgrims booked through agents (the demo data has several; the newest trips of other tests have none)
+  const hrefs = await page.locator("a[href^='/trips/']:not([href$='/new'])").evaluateAll((els) => els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!).filter((h) => /^\/trips\/[0-9a-f-]{36}$/.test(h)));
+  const filter = page.getByLabel("الوكيل", { exact: true });
+  let found = false;
+  for (const h of [...new Set(hrefs)].slice(0, 12)) {
+    await page.goto(h); await page.waitForLoadState("networkidle");
+    if ((await filter.count()) > 0) { found = true; break; }
+  }
+  test.skip(!found, "no trip with agents in this database");
+  const rows = page.locator("#pilgrims tbody tr[data-href]");
+  const all = await rows.count();
+  const opts = await filter.locator("option").allTextContents();
+  expect(opts[0]).toContain(`(${all})`); // «الوكيل: الكل (N)»
+  const pick = opts.find((t, i) => i > 0 && !t.startsWith("بدون"))!;
+  const n = Number(/\((\d+)\)\s*$/.exec(pick)![1]);
+  await filter.selectOption({ label: pick });
+  await expect(page).toHaveURL(/agent=/);
+  await expect(rows).toHaveCount(n);
+  // the counts of the options add up to the whole trip
+  expect(opts.slice(1).reduce((s, t) => s + Number(/\((\d+)\)\s*$/.exec(t)![1]), 0)).toBe(all);
+  await filter.selectOption("");
+  await expect(rows).toHaveCount(all);
+});

@@ -8,6 +8,7 @@ import { canSeeTrip, loadTripDetail } from "@/server/trips";
 import { fullNameAr, fullNameEn } from "@/server/pilgrims";
 import { normalizeSearch, searchTokens } from "@/domain/searchNorm";
 import { TripSearch } from "@/components/TripSearch";
+import { AgentFilter } from "@/components/AgentFilter";
 import { TripArchiveButton } from "@/components/TripArchiveButton";
 import { formatDate } from "@/domain/dates";
 import { HeadTag } from "@/components/HeadTag";
@@ -42,7 +43,7 @@ import { ROOM_TYPE_LABELS } from "@/domain/rooming";
 import { updateTripBasics, saveAsProgram, setTripHotels, addBus, addCar, addFlight, createCompanionGroup, bulkLink, setFamilyHead, dissolveGroup, removeBooking, setAccommodation, saveHotelPrices, saveTripExtras, saveHayaInfo, recalcPrices, saveTransport, mergeHotelRows, bulkAccommodation, bulkTransport } from "../actions";
 import { DateInput } from "@/components/DateInput";
 
-export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; notes?: string }> }) {
+export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; notes?: string; agent?: string }> }) {
   const user = await requirePage("trips.view");
   const { id } = await params;
   const sp = await searchParams;
@@ -79,8 +80,15 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const allHotels = await db.hotel.findMany({ select: { id: true, officialName: true, localName: true } });
   const hotelById = new Map(allHotels.map((h) => [h.id, `${h.localName ?? ""} ${h.officialName}`]));
   const tokens = searchTokens(sp.q ?? "");
+  // «الوكيل» filter: the agents of this trip's pilgrims, each with his number of pilgrims in the trip («none» = without an agent)
+  const agentCount = new Map<string, { name: string; count: number }>();
+  let noAgent = 0;
+  for (const r of rows) { const a = r.booking.agent; if (!a) { noAgent++; continue; } const e = agentCount.get(a.id) ?? { name: a.name, count: 0 }; e.count++; agentCount.set(a.id, e); }
+  const agentOptions = [...agentCount].sort((x, y) => x[1].name.localeCompare(y[1].name, "ar")).map(([value, e]) => ({ value, label: e.name, count: e.count }));
+  if (noAgent) agentOptions.push({ value: "none", label: "بدون وكيل", count: noAgent });
   const shownRows = rows.filter((r) => {
     const p = r.booking.pilgrim;
+    if (sp.agent && (sp.agent === "none" ? r.booking.agentId : r.booking.agentId !== sp.agent)) return false;
     if (sp.notes === "1" && !(p.healthNotes ?? "").trim()) return false;
     if (!tokens.length) return true;
     const room = r.booking.officeMember?.officeRoom;
@@ -163,7 +171,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-3">
           <h2 className="text-base font-bold">المعتمرون <span className="font-normal text-brand-mid">({shownRows.length}{shownRows.length !== rows.length ? ` من ${rows.length}` : ""})</span></h2>
           <div className="min-w-[14rem] flex-1"><TripSearch placeholder="بحث: اسم، أم، جواز، هاتف، وكيل، فندق، غرفة المكتب" /></div>
-          {seeNotes && <Link className={"rounded-full border px-3.5 py-1.5 text-sm font-bold " + (sp.notes === "1" ? "border-brand bg-brand text-white" : "border-line bg-white text-brand-dark hover:bg-canvas")} href={`?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.notes === "1" ? {} : { notes: "1" }) })}`}>لديهم ملاحظات</Link>}
+          {agentOptions.length > 0 && <AgentFilter options={agentOptions} total={rows.length} />}
+          {seeNotes && <Link className={"rounded-full border px-3.5 py-1.5 text-sm font-bold " + (sp.notes === "1" ? "border-brand bg-brand text-white" : "border-line bg-white text-brand-dark hover:bg-canvas")} href={`?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.agent ? { agent: sp.agent } : {}), ...(sp.notes === "1" ? {} : { notes: "1" }) })}`}>لديهم ملاحظات</Link>}
         </div>
         <div className="overflow-x-auto md:overflow-visible">
           <table className="rt w-full">
