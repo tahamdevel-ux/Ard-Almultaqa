@@ -26,7 +26,7 @@ describe("pilgrim notes in the bus list and the flight list", () => {
     expect(withNotes.some((r) => r.includes("يحتاج كرسياً متحركاً"))).toBe(true);
     // the Excel list also carries food, hotel, housing, phone, gender, agent, passport expiry, birth date and the English surname
     const head = withNotes.find((r) => r.includes("المقعد"))!;
-    expect(head).toEqual(["المقعد", "الاسم بالعربي", "Name (passport)", "اللقب بالإنكليزي", "رقم الجواز", "ملاحظات", "الطعام", "الفندق", "نوع التسكين", "رقم الهاتف", "الجنس", "الفئة", "الوكيل", "تاريخ نفاذ الجواز", "تاريخ الميلاد"]);
+    expect(head).toEqual(["المقعد", "الاسم بالعربي", "Name (passport)", "اللقب بالإنكليزي", "رقم الجواز", "ملاحظات", "اسم الأم", "الطعام", "الفندق", "نوع التسكين", "رقم الهاتف", "الجنس", "الفئة", "الوكيل", "تاريخ نفاذ الجواز", "تاريخ الميلاد"]);
     const person = withNotes.find((r) => r.includes("يحتاج كرسياً متحركاً"))!;
     expect(person).toEqual(expect.arrayContaining(["مع طعام", "ذكر", "بالغ", "01/01/2035", "01/01/1950", "B"]));
     const without = await sheetRows(await renderManifest(t.id, bus.id, "xlsx", false));
@@ -35,7 +35,7 @@ describe("pilgrim notes in the bus list and the flight list", () => {
     expect(flight.some((r) => r.includes("يحتاج كرسياً متحركاً"))).toBe(true);
     // the air list has the same extra columns as the bus list
     const fhead = flight.find((r) => r.includes("Name as in passport"))!;
-    expect(fhead).toEqual(["#", "Name as in passport", "الاسم بالعربي", "اللقب بالإنكليزي", "رقم الجواز", "وسيلة النقل", "ملاحظات", "الطعام", "الفندق", "نوع التسكين", "رقم الهاتف", "الجنس", "الفئة", "الوكيل", "تاريخ نفاذ الجواز", "تاريخ الميلاد"]);
+    expect(fhead).toEqual(["#", "Name as in passport", "الاسم بالعربي", "اللقب بالإنكليزي", "رقم الجواز", "وسيلة النقل", "ملاحظات", "اسم الأم", "الطعام", "الفندق", "نوع التسكين", "رقم الهاتف", "الجنس", "الفئة", "الوكيل", "تاريخ نفاذ الجواز", "تاريخ الميلاد"]);
     const fperson = flight.find((r) => r.includes("يحتاج كرسياً متحركاً"))!;
     expect(fperson).toEqual(expect.arrayContaining(["مع طعام", "ذكر", "بالغ", "01/01/2035", "01/01/1950", "B"]));
     // nobody has a note: no empty column even for allowed roles

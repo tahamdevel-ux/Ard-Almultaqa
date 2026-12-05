@@ -8,9 +8,10 @@ import type { RoomTypeKey } from "@/domain/rooming";
 
 /** The extra columns of the Excel passenger lists (bus list and flight list): the same for land and air trips. */
 function pilgrimExtras(b: { ageGroup: "ADULT" | "CHILD" | "INFANT"; withFood: boolean; noHousing: boolean; roomType: string | null; agent: { name: string } | null; tripHotel: { hotel: { localName: string | null; officialName: string } } | null;
-  pilgrim: { healthNotes: string | null; phone: string | null; gender: "MALE" | "FEMALE"; passportExpiry: Date; birthDate: Date; enSurname: string } }) {
+  pilgrim: { healthNotes: string | null; phone: string | null; gender: "MALE" | "FEMALE"; passportExpiry: Date; birthDate: Date; enSurname: string; motherName: string | null } }) {
   const p = b.pilgrim;
   return {
+    mother: (p.motherName ?? "").trim(),
     notes: (p.healthNotes ?? "").trim(),
     food: b.withFood ? "مع طعام" : "بدون طعام",
     hotel: b.tripHotel ? b.tripHotel.hotel.localName ?? b.tripHotel.hotel.officialName : "",

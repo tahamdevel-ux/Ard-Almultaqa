@@ -35,10 +35,10 @@ export async function renderManifest(tripId: string, busId: string, format: "pdf
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), info + table(headers, rows, [2, 3])));
 }
 
-type Extra = { notes: string; food: string; hotel: string; housing: string; phone: string; gender: string; ageGroup: string; agent: string; passportExpiry: string; birth: string };
+type Extra = { mother: string; notes: string; food: string; hotel: string; housing: string; phone: string; gender: string; ageGroup: string; agent: string; passportExpiry: string; birth: string };
 /** The Excel columns after the notes, the same in the bus list (land) and the flight list (air): food, hotel, housing, phone, gender, agent, passport expiry, birth date. */
 const EXTRA_XLSX: [string, number, (r: Extra) => string][] = [
-  ["الطعام", 12, (r) => r.food], ["الفندق", 22, (r) => r.hotel], ["نوع التسكين", 14, (r) => r.housing], ["رقم الهاتف", 16, (r) => r.phone], ["الجنس", 8, (r) => r.gender], ["الفئة", 10, (r) => r.ageGroup],
+  ["اسم الأم", 24, (r) => r.mother], ["الطعام", 12, (r) => r.food], ["الفندق", 22, (r) => r.hotel], ["نوع التسكين", 14, (r) => r.housing], ["رقم الهاتف", 16, (r) => r.phone], ["الجنس", 8, (r) => r.gender], ["الفئة", 10, (r) => r.ageGroup],
   ["الوكيل", 20, (r) => r.agent], ["تاريخ نفاذ الجواز", 16, (r) => r.passportExpiry], ["تاريخ الميلاد", 14, (r) => r.birth],
 ];
 
