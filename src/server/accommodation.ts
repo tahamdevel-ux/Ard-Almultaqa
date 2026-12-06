@@ -7,6 +7,9 @@ import { isTripRole, type TripRole } from "@/domain/tripRoles";
 import { computePrice, type RoomKind, priceAdjust, type AgeGroup } from "@/domain/pricing";
 import { checkNoHousing } from "./tripHotels";
 import { canPlace, ROOM_BEDS, type Occupant } from "@/domain/rooming";
+import { ageOn } from "@/domain/mahram";
+import { moveToFamily } from "./families";
+import { paidTotal } from "@/domain/money";
 
 type Tx = DbTx;
 type City = "MAKKAH" | "MADINAH";
@@ -27,8 +30,10 @@ export type Accommodation = {
   ageGroup?: string;
   /** the plan when installments are on: "11" or "15" (months); undefined = unchanged (11 for a new plan) */
   installmentMonths?: string;
-  /** air: "PILGRIM" = تصريف المعتمر (added to the due), "COMPANY" = تصريف الشركة; undefined = unchanged */
+  /** air: "PILGRIM" = تصريف المعتمر (added to the due), "COMPANY" = تصريف الشركة, "NONE" = لا يستحق التصريف (only under 18); undefined = unchanged */
   sarf?: string;
+  /** the family: the booking id of the head to move him under, "NONE" = out of his family; undefined / "" = unchanged */
+  headOf?: string;
 };
 export type AccResult = { ok: true } | { ok: false; error: string };
 
@@ -38,14 +43,14 @@ const CITY_LABEL: Record<City, string> = { MAKKAH: "مكة", MADINAH: "المد�
 export function accommodationForTrip(f: FormData, tripId: string): Accommodation | undefined {
   const g = (k: string) => String(f.get(`${k}__${tripId}`) ?? "").trim();
   const a: Accommodation = { makkahHotelId: g("makkahHotelId") || null, madinahHotelId: g("madinahHotelId") || null, roomType: g("roomType") || null, makkahRoomNo: g("makkahRoomNo"), madinahRoomNo: g("madinahRoomNo"), officeRoom: g("officeRoom"), tripRole: g("tripRole"), ...opt(f, tripId) };
-  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.installments !== undefined || a.installmentMonths !== undefined || a.ageGroup !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
+  return a.makkahHotelId || a.roomType || a.makkahRoomNo || a.madinahRoomNo || a.officeRoom || a.tripRole || a.housing !== undefined || a.food !== undefined || a.sarf !== undefined || a.headOf || a.installments !== undefined || a.installmentMonths !== undefined || a.ageGroup !== undefined ? a : undefined; // hotels alone (= the defaults) need no extra work
 }
 
 function opt(f: FormData, tripId?: string) {
   const sfx = tripId ? `__${tripId}` : "";
   const o = (k: string) => (f.has(k + sfx) ? String(f.get(k + sfx) ?? "").trim() : undefined);
   const last = (k: string) => (f.has(k + sfx) ? String(f.getAll(k + sfx).pop() ?? "").trim() : undefined); // a check box sends «0» (hidden) then «1» when ticked
-  return { housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments"), installmentMonths: o("installmentMonths"), ageGroup: o("ageGroup") };
+  return { headOf: o("headOf"), housing: o("housing"), food: o("food"), sarf: o("sarf"), installments: last("installments"), installmentMonths: o("installmentMonths"), ageGroup: o("ageGroup") };
 }
 
 export class AccommodationError extends Error {}
@@ -103,7 +108,18 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       data.installmentMonths = on ? asked ?? b.installmentMonths ?? 11 : null; // a plan is 11 or 15 months; 11 when nothing was said
     }
     if (a.housing !== undefined) data.noHousing = a.housing === "NO";
-    if (a.sarf !== undefined) data.sarfByPilgrim = a.sarf === "PILGRIM";
+    if (a.sarf !== undefined) {
+      if (a.sarf === "NONE") {
+        const p = await tx.pilgrim.findUniqueOrThrow({ where: { id: b.pilgrimId }, select: { birthDate: true } });
+        if (ageOn(p.birthDate, trip.departDate ?? new Date()) >= 18) throw new RollbackError("«لا يستحق التصريف» لمن عمره أقل من 18 سنة فقط");
+      }
+      data.sarfByPilgrim = a.sarf === "PILGRIM";
+      data.sarfNotEntitled = a.sarf === "NONE";
+    }
+    if (a.headOf) {
+      const err = await moveToFamily(tx, tripId, bookingId, a.headOf);
+      if (err) throw new RollbackError(err);
+    }
     const offered = await tx.tripHotel.findMany({ where: { tripId }, include: { prices: true } });
     if (offered.length) {
       // priced Makkah hotels exist: the pilgrim's Makkah hotel must be one of them and decides the price
@@ -116,14 +132,20 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       const noHousing = a.housing !== undefined ? a.housing === "NO" : b.noHousing;
       const roomType = (a.roomType ?? b.roomType ?? null) as RoomKind | null;
       const sarfByPilgrim = a.sarf !== undefined ? a.sarf === "PILGRIM" : b.sarfByPilgrim;
+      const installments = a.installments !== undefined || a.installmentMonths !== undefined ? (a.installments !== undefined ? a.installments === "1" : b.installments) : b.installments;
+      const ageGroup = (a.ageGroup ?? b.ageGroup) as AgeGroup;
       if (th && noHousing) {
         const err = await checkNoHousing(tx, tripId, bookingId, th.id);
         if (err) throw new RollbackError(err);
       }
       if (!th && (noHousing || roomType) && !b.priceManual && b.priceAmount == null) throw new RollbackError("اختر فندق مكة — هو الذي يحدد السعر");
-      if (th && !b.priceManual && (noHousing || roomType)) { // a price typed by hand is never recomputed
-        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup: (a.ageGroup ?? b.ageGroup) as AgeGroup }, trip) });
+      if (th && !b.priceManual && (noHousing || roomType || installments || b.installments)) { // a price typed by hand is never recomputed
+        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments }, trip) });
         if (!r.ok) throw new RollbackError(r.error);
+        if (installments && !b.installments) { // the account becomes zero: refuse when money was already received
+          const paid = paidTotal((await tx.payment.findMany({ where: { bookingId } })).map((p) => ({ kind: p.kind, credited: Number(p.credited) })));
+          if (paid > 0.005) throw new RollbackError(`لا يمكن جعله أقساطاً: دفع ${paid}$ — سجّل استرداداً أولاً`);
+        }
         data.priceAmount = r.amount; data.sarfAmount = r.sarf; data.priceCurrency = "USD";
       }
     }

@@ -378,14 +378,14 @@ export async function saveHotelPrices(tripId: string, _p: TripActionState, f: Fo
 export async function saveTripExtras(tripId: string, _p: TripActionState, f: FormData): Promise<TripActionState> {
   return guarded("prices.write", async (u) => {
     if (await isArchived(tripId)) return { error: ARCHIVED_MSG };
-    const sarf = num(s(f, "sarfAmount")), comm = num(s(f, "agentCommission")), noFood = num(s(f, "noFoodDiscount")), childD = num(s(f, "childDiscount")), infantD = num(s(f, "infantDiscount"));
+    const sarf = num(s(f, "sarfAmount")), comm = num(s(f, "agentCommission")), noFood = num(s(f, "noFoodDiscount")), childD = num(s(f, "childPrice")), infantD = num(s(f, "infantPrice"));
     for (const v of [sarf, comm, noFood, childD, infantD]) if (v != null && (!isMoney(v) || v < 0)) return { error: "المبلغ غير صحيح (حتى خانتين عشريتين)" };
     const agents = await db.agent.findMany({ where: { deletedAt: null }, select: { id: true } });
     for (const a of agents) { const v = num(s(f, `ag_${a.id}`)); if (v != null && !Number.isNaN(v) && v >= 0 && !isMoney(v)) return { error: "المبلغ غير صحيح (حتى خانتين عشريتين)" }; }
     await db.$transaction(async (tx) => {
       const before = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
-      const after = await tx.trip.update({ where: { id: tripId }, data: { foodDefault: s(f, "foodDefault") === "1", sarfAmount: sarf, agentCommission: comm, noFoodDiscount: noFood, childDiscount: childD, infantDiscount: infantD } });
-      await auditChanges(tx, u, "Trip", tripId, before, after, ["foodDefault", "sarfAmount", "agentCommission", "noFoodDiscount", "childDiscount", "infantDiscount"] as never);
+      const after = await tx.trip.update({ where: { id: tripId }, data: { foodDefault: s(f, "foodDefault") === "1", sarfAmount: sarf, agentCommission: comm, noFoodDiscount: noFood, childPrice: childD, infantPrice: infantD } });
+      await auditChanges(tx, u, "Trip", tripId, before, after, ["foodDefault", "sarfAmount", "agentCommission", "noFoodDiscount", "childPrice", "infantPrice"] as never);
       for (const a of agents) {
         const v = num(s(f, `ag_${a.id}`));
         if (v == null || Number.isNaN(v) || v < 0) await tx.tripAgentCommission.deleteMany({ where: { tripId, agentId: a.id } });

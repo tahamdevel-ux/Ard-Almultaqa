@@ -230,6 +230,8 @@ model Trip {
   foodDefault   Boolean       @default(true) // default food option of its pilgrims (with food)
   childDiscount Decimal?      @db.Decimal(14, 2) // optional: USD taken off the price of a CHILD (طفل) of this trip
   infantDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of an INFANT (رضيع) of this trip
+  childPrice    Decimal?      @db.Decimal(14, 2) // optional: the PRICE (USD) of a child (طفل) of this trip: replaces the hotel's room price (the old *Discount columns are no longer used)
+  infantPrice   Decimal?      @db.Decimal(14, 2) // optional: the PRICE (USD) of an infant (رضيع) of this trip
   noFoodDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of a pilgrim WITHOUT food (empty = no discount)
   sarfAmount    Decimal?      @db.Decimal(14, 2) // air trips: تصريف amount in USD, added to the due of a pilgrim who chose تصريف المعتمر
   agentCommission Decimal?    @db.Decimal(14, 2) // fixed agent commission per non-cancelled pilgrim, USD (empty = غير محدد)
@@ -326,6 +328,7 @@ model Booking {
   installmentMonths Int? // with installments: the plan, 11 or 15 months
   withFood    Boolean   @default(true)
   sarfByPilgrim Boolean @default(false) // air: تصريف المعتمر (amount added to the due) instead of تصريف الشركة
+  sarfNotEntitled Boolean @default(false) // air: under 18 and «لا يستحق التصريف» (no exchange amount; never together with sarfByPilgrim)
   sarfAmount  Decimal   @default(0) @db.Decimal(14, 2) // the تصريف amount included in priceAmount
   transport   TransportMode?
   priceManual Boolean   @default(false) // price typed by hand: never recomputed from the hotel table

@@ -194,7 +194,7 @@ export async function renderTickets(tripId: string, format: "pdf" | "xlsx") {
   const [company, trip] = await Promise.all([getSetting("company"), db.trip.findFirstOrThrow({ where: { id: tripId, deletedAt: null }, include: { flights: true } })]);
   const bookings = await db.booking.findMany({ where: { tripId, status: "ACTIVE", deletedAt: null }, include: { pilgrim: true, seat: true }, orderBy: { createdAt: "asc" } });
   const headers = ["#", "Name as in passport", "رقم الجواز", "التصريف"];
-  const rows = bookings.map((b, i) => [i + 1, fullNameEn(b.pilgrim), b.pilgrim.passportNo, b.sarfByPilgrim ? "تصريف المعتمر" : "تصريف الشركة"]);
+  const rows = bookings.map((b, i) => [i + 1, fullNameEn(b.pilgrim), b.pilgrim.passportNo, b.sarfNotEntitled ? "لا يستحق التصريف" : b.sarfByPilgrim ? "تصريف المعتمر" : "تصريف الشركة"]);
   const f = trip.flights[0];
   const meta = joinMeta([...tripMetaParts(trip).slice(0, 1), f ? `${f.flightNo} ${f.airline ?? ""}`.trim() : null, ...tripMetaParts(trip).slice(1)]);
   if (format === "xlsx") return buildXlsx({ name: "التصريف", title: `قائمة التصريف — ${meta}`, company: company as Company, columns: [{ header: headers[0], width: 6 }, { header: headers[1], width: 36 }, { header: headers[2], width: 16 }, { header: headers[3], width: 18 }], rows });

@@ -3,7 +3,7 @@ import { db, type DbTx } from "./db";
 import type { SessionUser } from "./auth";
 import { auditChanges } from "./audit";
 import { creditedValue } from "@/domain/money";
-import { computePrice, noHousingError, type RoomKind, priceAdjust, totalDiscount } from "@/domain/pricing";
+import { computePrice, noHousingError, type RoomKind, priceAdjust, totalDiscount, agePriceOf } from "@/domain/pricing";
 import { isMoney, paidTotal, round2 } from "@/domain/money";
 
 type Tx = DbTx;
@@ -111,10 +111,11 @@ export async function auditTripPrices(tripId: string): Promise<PriceAudit> {
     if (b.priceManual) a.manual++;
     if (b.priceAmount == null) { a.noPrice++; continue; }
     const th = hotels.find((h) => h.id === b.tripHotelId);
-    if (th) {
+    const atRoomPrice = !b.installments && agePriceOf(b.ageGroup, trip) == null; // an installment account (zero) and a child / infant price are not the room price
+    if (th && atRoomPrice) {
       const key = `${normName(th.hotel)}|${b.noHousing ? "NOHOUSING" : b.roomType ?? "-"}`;
       const g = groups.get(key) ?? { hotel: th.hotel.localName ?? th.hotel.officialName, roomType: b.noHousing ? "NOHOUSING" : b.roomType ?? "-", entries: [] };
-      const base = round2(b.priceAmount - b.sarfAmount + totalDiscount(b, trip)); // تصريف and the discounts (no food, child, infant) are not part of the room price (rounded: 512.49 - 12.5 must equal 499.99)
+      const base = round2(b.priceAmount - b.sarfAmount + totalDiscount(b, trip)); // تصريف and the no-food discount are not part of the room price (rounded: 512.49 - 12.5 must equal 499.99)
       const e = g.entries.find((x) => x.base === base && x.manual === b.priceManual);
       if (e) e.count++; else g.entries.push({ base, count: 1, manual: b.priceManual });
       groups.set(key, g);

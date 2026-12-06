@@ -43,7 +43,7 @@ export function HotelPricesForm({ action, rows, candidates }: { action: Act; row
   );
 }
 
-export function TripExtrasForm({ action, air, values, agents }: { action: Act; air: boolean; values: { foodDefault: boolean; sarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childDiscount: number | null; infantDiscount: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
+export function TripExtrasForm({ action, air, values, agents }: { action: Act; air: boolean; values: { foodDefault: boolean; sarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
   const [st, fa, pending] = useActionState(action, {} as TripActionState);
   return (
     <form action={fa} className="space-y-2">
@@ -51,10 +51,10 @@ export function TripExtrasForm({ action, air, values, agents }: { action: Act; a
         <div><label className="label" htmlFor="foodDefault">الطعام (افتراضي المعتمرين)</label>
           <select id="foodDefault" name="foodDefault" className="input w-36" defaultValue={values.foodDefault ? "1" : "0"}><option value="1">مع طعام</option><option value="0">بدون طعام</option></select></div>
         <div><label className="label" htmlFor="noFoodDiscount">خصم من لا يأخذ طعاماً (دولار) — اختياري</label><input id="noFoodDiscount" name="noFoodDiscount" type="number" min={0} step="0.01" className="input w-40" dir="ltr" defaultValue={values.noFoodDiscount ?? ""} placeholder="بلا خصم" title="يُخصم من سعر كل معتمر اختير له «بدون طعام». اتركه فارغاً إذا لا يوجد خصم." /></div>
-        <div><label className="label" htmlFor="childDiscount">خصم الطفل (دولار) — اختياري</label>
-          <input id="childDiscount" name="childDiscount" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.childDiscount ?? ""} placeholder="بلا خصم" title="يُخصم من سعر كل معتمر فئته «طفل»." /></div>
-        <div><label className="label" htmlFor="infantDiscount">خصم الرضيع (دولار) — اختياري</label>
-          <input id="infantDiscount" name="infantDiscount" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.infantDiscount ?? ""} placeholder="بلا خصم" title="يُخصم من سعر كل معتمر فئته «رضيع»." /></div>
+        <div><label className="label" htmlFor="childPrice">سعر الطفل (دولار) — اختياري</label>
+          <input id="childPrice" name="childPrice" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.childPrice ?? ""} placeholder="سعر الغرفة" title="سعر المعتمر الذي فئته «طفل» بدل سعر الغرفة في الفندق. اتركه فارغاً ليأخذ سعر الغرفة." /></div>
+        <div><label className="label" htmlFor="infantPrice">سعر الرضيع (دولار) — اختياري</label>
+          <input id="infantPrice" name="infantPrice" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.infantPrice ?? ""} placeholder="سعر الغرفة" title="سعر المعتمر الذي فئته «رضيع» بدل سعر الغرفة في الفندق. اتركه فارغاً ليأخذ سعر الغرفة." /></div>
         {air && <div><label className="label" htmlFor="sarfAmount">مبلغ التصريف (دولار)</label><input id="sarfAmount" name="sarfAmount" type="number" min={0} step="0.01" className="input w-32" dir="ltr" defaultValue={values.sarfAmount ?? ""} /></div>}
         <div><label className="label" htmlFor="agentCommission">عمولة الوكيل الثابتة لكل معتمر (دولار)</label><input id="agentCommission" name="agentCommission" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.agentCommission ?? ""} placeholder="غير محدد" /></div>
       </div>

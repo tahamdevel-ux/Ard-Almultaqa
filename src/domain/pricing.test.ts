@@ -27,27 +27,34 @@ describe("no-food discount", () => {
     expect(computePrice({ table, roomType: "DOUBLE", noHousing: false, sarfByPilgrim: false, sarfAmount: null, withFood: false, noFoodDiscount: 9999 })).toMatchObject({ amount: 0 });
   });
 });
-describe("child and infant discounts", () => {
+describe("child and infant prices", () => {
   const base = { table, roomType: "DOUBLE" as const, noHousing: false, sarfByPilgrim: false, sarfAmount: null };
-  it("an infant / a child gets the trip's own amount off; an adult and a trip without an amount are unchanged", () => {
-    expect(computePrice({ ...base, ageGroup: "INFANT", infantDiscount: 100, childDiscount: 50 })).toMatchObject({ amount: 400, ageDiscount: 100 });
-    expect(computePrice({ ...base, ageGroup: "CHILD", infantDiscount: 100, childDiscount: 50 })).toMatchObject({ amount: 450, ageDiscount: 50 });
-    expect(computePrice({ ...base, ageGroup: "ADULT", infantDiscount: 100, childDiscount: 50 })).toMatchObject({ amount: 500, ageDiscount: 0 });
-    expect(computePrice({ ...base, ageGroup: "INFANT", infantDiscount: null })).toMatchObject({ amount: 500, ageDiscount: 0 });
-    expect(computePrice({ ...base })).toMatchObject({ amount: 500, ageDiscount: 0 }); // age unknown = adult
+  it("an infant / a child pays the trip's own price instead of the room price; an adult and a trip without a price are unchanged", () => {
+    expect(computePrice({ ...base, ageGroup: "INFANT", infantPrice: 100, childPrice: 300 })).toMatchObject({ amount: 100 });
+    expect(computePrice({ ...base, ageGroup: "CHILD", infantPrice: 100, childPrice: 300 })).toMatchObject({ amount: 300 });
+    expect(computePrice({ ...base, ageGroup: "ADULT", infantPrice: 100, childPrice: 300 })).toMatchObject({ amount: 500 });
+    expect(computePrice({ ...base, ageGroup: "INFANT", infantPrice: null })).toMatchObject({ amount: 500 });
+    expect(computePrice({ ...base })).toMatchObject({ amount: 500 }); // age unknown = adult
+    expect(computePrice({ ...base, roomType: null, ageGroup: "CHILD", childPrice: 300 })).toMatchObject({ amount: 300 }); // no room type needed
+    expect(computePrice({ ...base, ageGroup: "INFANT", infantPrice: 0 })).toMatchObject({ amount: 0 }); // a free infant
   });
-  it("adds to the no-food discount, keeps cents, never goes below zero", () => {
-    expect(computePrice({ ...base, withFood: false, noFoodDiscount: 25, ageGroup: "INFANT", infantDiscount: 100.5 })).toMatchObject({ amount: 374.5, foodDiscount: 25, ageDiscount: 100.5 });
-    expect(computePrice({ ...base, ageGroup: "INFANT", infantDiscount: 9999 })).toMatchObject({ amount: 0 });
+  it("still takes the no-food discount and adds sarf; keeps cents", () => {
+    expect(computePrice({ ...base, withFood: false, noFoodDiscount: 25, ageGroup: "INFANT", infantPrice: 100.5 })).toMatchObject({ amount: 75.5, foodDiscount: 25 });
+    expect(computePrice({ ...base, sarfByPilgrim: true, sarfAmount: 50, ageGroup: "CHILD", childPrice: 300 })).toMatchObject({ amount: 350, sarf: 50 });
+  });
+  it("installments (أقساط): the account is zero whatever the room, age or sarf", () => {
+    expect(computePrice({ ...base, installments: true })).toEqual({ ok: true, amount: 0, sarf: 0, foodDiscount: 0, ageDiscount: 0 });
+    expect(computePrice({ ...base, installments: true, sarfByPilgrim: true, sarfAmount: 50, ageGroup: "CHILD", childPrice: 300 })).toMatchObject({ amount: 0, sarf: 0 });
+    expect(computePrice({ ...base, installments: false })).toMatchObject({ amount: 500 });
   });
 });
 describe("discount parts (the «الخصم» column)", () => {
-  const t = { noFoodDiscount: 25, childDiscount: 50, infantDiscount: 100 };
-  it("lists each reason with its amount", () => {
+  const t = { noFoodDiscount: 25, childPrice: 300, infantPrice: 100 };
+  it("lists the no-food discount only (a child / infant price is a price, not a discount)", () => {
     expect(discountParts({ withFood: true, ageGroup: "ADULT" }, t)).toEqual([]);
-    expect(discountParts({ withFood: false, ageGroup: "INFANT" }, t)).toEqual([{ reason: "بدون طعام", amount: 25 }, { reason: "رضيع", amount: 100 }]);
-    expect(discountParts({ withFood: true, ageGroup: "CHILD" }, t)).toEqual([{ reason: "طفل", amount: 50 }]);
-    expect(totalDiscount({ withFood: false, ageGroup: "CHILD" }, t)).toBe(75);
+    expect(discountParts({ withFood: false, ageGroup: "INFANT" }, t)).toEqual([{ reason: "بدون طعام", amount: 25 }]);
+    expect(discountParts({ withFood: true, ageGroup: "CHILD" }, t)).toEqual([]);
+    expect(totalDiscount({ withFood: false, ageGroup: "CHILD" }, t)).toBe(25);
   });
 });
 describe("commission / no housing", () => {

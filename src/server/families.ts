@@ -42,3 +42,24 @@ export async function headsByTrip(tripIds: string[]): Promise<Record<string, { b
   for (const r of rows) (out[r.booking.tripId] ??= []).push({ bookingId: r.booking.id, name: [r.booking.pilgrim.firstName, r.booking.pilgrim.fatherName, r.booking.pilgrim.grandfatherName, r.booking.pilgrim.familyName].filter(Boolean).join(" ") });
   return out;
 }
+
+/** Moves a booking into the FAMILY of another head of the same trip (`headBookingId`), or out of his family ("NONE"). Links (عصبة) are kept. Returns an Arabic error or null. */
+export async function moveToFamily(tx: Tx, tripId: string, bookingId: string, headBookingId: string): Promise<string | null> {
+  const mine = await tx.bookingGroupMember.findFirst({ where: { bookingId, group: { kind: "FAMILY" } } });
+  let target: string | null = null;
+  if (headBookingId !== "NONE") {
+    const head = await tx.bookingGroupMember.findFirst({ where: { bookingId: headBookingId, isHead: true, group: { kind: "FAMILY" }, booking: { tripId, status: "ACTIVE", deletedAt: null } } });
+    if (!head) return "رب الأسرة المختار غير موجود في هذه الرحلة";
+    if (head.bookingId === bookingId) return "لا يمكن نقل المعتمر إلى أسرته هو";
+    target = head.groupId;
+  }
+  if (mine?.groupId === target) return null; // already there
+  if (mine) {
+    const others = await tx.bookingGroupMember.count({ where: { groupId: mine.groupId, NOT: { bookingId } } });
+    if (mine.isHead && others > 0) return "هذا المعتمر هو رب الأسرة: اجعل أحد أفرادها رب الأسرة أولاً ثم انقله";
+    await tx.bookingGroupMember.delete({ where: { bookingId_groupId: { bookingId, groupId: mine.groupId } } });
+    if (others === 0) await tx.familyGroup.delete({ where: { id: mine.groupId } }); // nobody is left: the empty family goes
+  }
+  if (target) await tx.bookingGroupMember.create({ data: { bookingId, groupId: target } });
+  return null;
+}
