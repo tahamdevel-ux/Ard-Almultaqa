@@ -254,3 +254,7 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## Room name in the Excel template (Dec 7)
 - The room's own name moved from the green box under the room to the cell above it, after the hotel: «اعمار المنار — سهيل» (just the name when the room has no hotel, just the hotel when it has no name). The green box stays empty.
+
+## No agent symbols on office rooms (Dec 7)
+- Office rooms are plain numbers 1, 2, 3… (no more «s1» / «a2»): new rooms never get an agent code (`codeFor` always returns null), and a typed room number is digits only. The numbering is one sequence per trip.
+- Migration `20261207100000_room_codes_to_numbers` renumbers the existing rooms of every trip: coded rooms first (by code, then number), then the old plain ones, so no number repeats; nothing is deleted. After it, the old labels (s1…) no longer exist — staff who remember «s2» find it as a new number. The agent's own «رمز الغرفة» setting stays in the database but is not used for rooms. The rule «one agent per room on air trips» is unchanged (only the letter is gone).

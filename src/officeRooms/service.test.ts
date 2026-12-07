@@ -53,13 +53,13 @@ describe("office rooms: automatic assignment", () => {
     expect(rs.every((r) => r.roomType === "TRIPLE")).toBe(true);
   });
 
-  it("agent codes: a coded agent's pilgrims get a1, a2…; plain numbers have their own sequence", async () => {
+  it("no agent letters on rooms: even an agent with a code gets plain numbers 1, 2…", async () => {
     const a = await db.agent.create({ data: { name: "أ", roomCode: "a" } });
     const t = await trip();
     for (let i = 0; i < 5; i++) await add(t.id, await pilgrim({ agentId: a.id }));
     await add(t.id, await pilgrim());
     const labels = (await rooms(t.id)).map(roomLabel).sort();
-    expect(labels).toEqual(["1", "a1", "a2"]);
+    expect(labels).toEqual(["1", "2", "3"]); // one agent per room on air: 4 + 1 of the agent, 1 plain
   });
 
   it("a cancelled booking frees its bed but the room keeps its number; the bed is reused", async () => {

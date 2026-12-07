@@ -89,28 +89,25 @@ describe("placement rules", () => {
 });
 
 describe("agent codes and numbering", () => {
-  it("air: one agent per room; a coded agent's rooms get the code, numbering is per code", () => {
+  it("air: rooms are plain numbers whatever the agent's code (no s1 / a1 symbols); an agent's pilgrims still share a room", () => {
     const a1 = person({ agentId: "A" }), a2 = person({ agentId: "A" }), b1 = person({ agentId: "B" }), n1 = person({ agentId: "N" }), none = person();
     const r = run([], [a1, a2, b1, n1, none], AIR);
     expect(roomOf(r, a1)).toBe(roomOf(r, a2));
-    expect(roomLabel(r.newRoom(roomOf(r, a1)))).toBe("a1");
-    expect(roomLabel(r.newRoom(roomOf(r, b1)))).toBe("b1");
-    expect(r.newRoom(roomOf(r, n1)).code).toBeNull(); // agent without a code → plain number
-    expect(roomLabel(r.newRoom(roomOf(r, n1)))).toBe("1");
-    expect(roomLabel(r.newRoom(roomOf(r, none)))).toBe("2"); // plain numbers have their own sequence, never mixing agents
+    for (const p of [a1, b1, n1, none]) expect(r.newRoom(roomOf(r, p)).code).toBeNull();
+    const labels = r.plan.newRooms.map((x) => roomLabel(x));
+    expect(new Set(labels).size).toBe(labels.length); // every number once
   });
   it("numbers continue after existing rooms of the same code", () => {
     expect(nextSeq([{ code: "a", seq: 1 }, { code: "a", seq: 5 }, { code: null, seq: 9 }], "a")).toBe(6);
     expect(nextSeq([{ code: "a", seq: 1 }], null)).toBe(1);
   });
-  it("land: a room gets the agent code only on a bus that carries only that agent's pilgrims", () => {
+  it("land: no code on any room (plain numbers), pilgrims of different buses still apart", () => {
     const ctx = LAND([["bus1", "A"], ["bus2", null]]);
     const on1 = person({ agentId: "A", busId: "bus1" }), on2 = person({ agentId: "A", busId: "bus2" });
     const r = run([], [on1, on2], ctx);
     expect(roomOf(r, on1)).not.toBe(roomOf(r, on2));
-    expect(roomLabel(r.newRoom(roomOf(r, on1)))).toBe("a1");
-    expect(r.newRoom(roomOf(r, on2)).code).toBeNull();
-    expect(codeFor([on1], ctx)).toBe("a"); expect(codeFor([on2], ctx)).toBeNull();
+    expect(r.newRoom(roomOf(r, on1)).code).toBeNull(); expect(r.newRoom(roomOf(r, on2)).code).toBeNull();
+    expect(codeFor([on1], ctx)).toBeNull();
   });
   it("a room with pilgrims of different agents gets a plain number", () => {
     expect(codeFor([person({ agentId: "A" }), person({ agentId: "B" })], AIR)).toBeNull();

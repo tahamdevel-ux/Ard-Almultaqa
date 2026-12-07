@@ -47,6 +47,7 @@ beforeAll(async () => {
     }
   }
   await db.officeRoom.updateMany({ where: { tripId }, data: { makkahHotelRoomNo: "H-501" } }); // the hotel's own number, allowed on hotel lists
+  await db.officeRoom.updateMany({ where: { tripId }, data: { code: CODE } }); // rooms carry no letters any more; an old coded room is the marker that must never leak
   labels = (await db.officeRoom.findMany({ where: { tripId } })).map(roomLabel);
 }, 120_000);
 afterAll(wipe);

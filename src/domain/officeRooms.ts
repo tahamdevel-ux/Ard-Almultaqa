@@ -67,17 +67,11 @@ export function segmentOf(p: OfficePerson, ctx: TripContext): string {
 }
 
 /**
- * Agent code a room gets: every member belongs to the same agent, that agent has a code and (land) every member rides
- * a bus that carries only that agent's pilgrims. Otherwise null (a plain number).
+ * The agent code a room gets: none any more (Dec 7) — rooms are plain numbers 1, 2, 3… (no «s1» / «a2» symbols).
+ * Kept as a function so every caller stays the same; the agent's own code is no longer used for rooms.
  */
-export function codeFor(members: OfficePerson[], ctx: TripContext): string | null {
-  if (!members.length) return null;
-  const agent = members[0].agentId;
-  if (!agent || members.some((m) => m.agentId !== agent)) return null;
-  const code = ctx.agentCodes.get(agent) ?? null;
-  if (!code) return null;
-  if (ctx.transport === "LAND" && members.some((m) => !m.busId || ctx.busAgent.get(m.busId) !== agent)) return null;
-  return code;
+export function codeFor(_members: OfficePerson[], _ctx: TripContext): string | null {
+  return null;
 }
 
 export function nextSeq(rooms: { code: string | null; seq: number }[], code: string | null): number {

@@ -216,10 +216,10 @@ export async function renumberOfficeRooms(tx: Tx, tripId: string) {
   for (const r of rooms) await tx.officeRoom.update({ where: { id: r.id }, data: { seq: map.get(r.id)! } });
 }
 
-/** "a1" or "2": the label staff type when adding a pilgrim. Letters = an agent code, digits = the number. */
+/** "2": the room number staff type when adding a pilgrim (digits only: rooms carry no letter symbols any more). */
 export function parseRoomLabel(raw: string): { code: string | null; seq: number } | null {
-  const m = /^([a-z]{0,2})(\d{1,4})$/i.exec(raw.trim());
-  return m ? { code: m[1] ? m[1].toLowerCase() : null, seq: Number(m[2]) } : null;
+  const m = /^(\d{1,4})$/.exec(raw.trim());
+  return m ? { code: null, seq: Number(m[1]) } : null;
 }
 
 /**
@@ -228,7 +228,7 @@ export function parseRoomLabel(raw: string): { code: string | null; seq: number 
  */
 export async function placeInRoomByLabel(tx: Tx, tripId: string, bookingId: string, label: string): Promise<OfficeResult> {
   const parsed = parseRoomLabel(label);
-  if (!parsed) return fail("رقم غرفة المكتب غير صحيح (مثل 1 أو a3)");
+  if (!parsed) return fail("رقم غرفة المكتب غير صحيح (أرقام فقط، مثل 1 أو 12)");
   const b = await tx.booking.findFirst({ where: { id: bookingId, tripId, status: "ACTIVE", deletedAt: null }, include: bookingInclude });
   if (!b) return fail("الحجز غير موجود");
   let room = await tx.officeRoom.findFirst({ where: { tripId, code: parsed.code, seq: parsed.seq }, include: { members: true } });

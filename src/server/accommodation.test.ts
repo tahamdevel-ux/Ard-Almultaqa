@@ -103,13 +103,14 @@ describe("choosing the internal office room when adding a pilgrim", () => {
     expect(rooms[0].members.every((m) => m.assignedBy === "MANUAL")).toBe(true);
   });
 
-  it("a full room is refused (nothing saved); a typed label with letters keeps its letters; bad labels are refused", async () => {
+  it("a full room is refused (nothing saved); a typed number is kept; letters (the old «a7» symbols) and words are refused", async () => {
     const t = await db.trip.create({ data: { name: "رحلة", transportType: "AIR", capacity: 10 } });
-    for (let i = 0; i < 4; i++) expect((await createPilgrimWithTrips(user, data(`A4444444${i}`), [t.id], { [t.id]: { officeRoom: "a7" } })).ok).toBe(true);
-    const fifth = await createPilgrimWithTrips(user, data("A44444449"), [t.id], { [t.id]: { officeRoom: "a7" } });
+    for (let i = 0; i < 4; i++) expect((await createPilgrimWithTrips(user, data(`A4444444${i}`), [t.id], { [t.id]: { officeRoom: "7" } })).ok).toBe(true);
+    const fifth = await createPilgrimWithTrips(user, data("A44444449"), [t.id], { [t.id]: { officeRoom: "7" } });
     expect(fifth.ok).toBeFalsy(); expect(fifth.error).toContain("ممتلئة");
     expect(await db.pilgrim.count({ where: { passportNo: "A44444449" } })).toBe(0);
-    expect((await db.officeRoom.findMany({ where: { tripId: t.id } })).map((r) => `${r.code}${r.seq}`)).toEqual(["a7"]);
+    expect((await db.officeRoom.findMany({ where: { tripId: t.id } })).map((r) => `${r.code ?? ""}${r.seq}`)).toEqual(["7"]);
+    expect((await createPilgrimWithTrips(user, data("A55555554"), [t.id], { [t.id]: { officeRoom: "a7" } })).ok).toBeFalsy();
     expect((await createPilgrimWithTrips(user, data("A55555555"), [t.id], { [t.id]: { officeRoom: "غرفة" } })).ok).toBeFalsy();
   });
 
