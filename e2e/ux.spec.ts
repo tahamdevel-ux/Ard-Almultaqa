@@ -166,6 +166,9 @@ test("rooming: search finds the room, ticked pilgrims move to a new room, hotel 
   await page.getByLabel(/^اسم الغرفة/).first().fill("غرفة أبو أحمد");
   await page.getByLabel(/^اسم الغرفة/).first().blur();
   await page.waitForTimeout(800);
+  // one name box per room: saving the name must not add more boxes (a screenshot showed several)
+  await expect(page.locator("[data-room]").first().getByLabel(/^اسم الغرفة/)).toHaveCount(1);
+  expect(await page.locator("[data-room]").first().locator("input").count()).toBe(3); // the name, Makkah room, Madinah room
   await page.reload();
   await expect(page.getByText("«غرفة أبو أحمد»").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "تصدير Excel" }).or(page.getByRole("link", { name: "تصدير Excel" }))).toBeVisible();
