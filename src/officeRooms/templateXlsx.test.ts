@@ -44,8 +44,8 @@ describe("internal rooming in the office template", () => {
     // the 7-bed room is printed first (lowest number): label, type, hotel + name, names (7th shares row 6)
     expect(String(s1.getCell("A4").value)).toBe("1");
     expect(String(s1.getCell("B4").value)).toBe("سباعي");
-    expect(String(s1.getCell("A3").value)).toBe("رمادا"); // the hotel: a cell of its own above the room
-    expect(String(s1.getCell("A11").value)).toBe("غرفة الاختبار"); // the room's own name: the box below
+    expect(String(s1.getCell("A3").value)).toBe("رمادا — غرفة الاختبار"); // the hotel and the room's own name: the cell above the room
+    expect(String(s1.getCell("A11").value ?? "")).toBe(""); // nothing in the box below any more
     expect(String(s1.getCell("A10").value)).toContain(" + ");
     const cells = [5, 6, 7, 8, 9, 10].map((r) => String(s1.getCell(`A${r}`).value ?? ""));
     expect(cells.some((c) => c.endsWith(" / حج سهيل"))).toBe(true);

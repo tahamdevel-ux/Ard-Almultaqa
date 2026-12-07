@@ -11,7 +11,7 @@ import { loadLinks } from "@/server/links";
 /**
  * Internal rooming as the office's own Excel template (src/outputs/templates/office_rooms.xlsx): 16 rooms per sheet, a new sheet for
  * every further 16. Only cell values and styles are written; layout, merges, widths and page setup stay as designed.
- *  - above each room: its label and type, both in the colour of its hotel; the green box under it: the hotel name
+ *  - above each room: its label and type, both in the colour of its hotel; the cell above them: the hotel name and, after a dash, the room's own name
  *  - a pilgrim in an «ارتباط» has his name cell tinted with the link colour; the notes area lists the colours
  */
 const TYPE_AR: Record<string, string> = { SINGLE: "سنكل", DOUBLE: "ثنائي", TRIPLE: "ثلاثي", QUAD: "رباعي", QUINT: "خماسي", SEXT: "سداسي", SEPT: "سباعي" };
@@ -187,11 +187,9 @@ export async function renderOfficeRoomsTemplateXlsx(tripId: string): Promise<Buf
         if (lk) used.set(lk.colorIdx, lk.note ?? "");
         sh.set(ref, text, lk ? styles.withFill(sh.styleOf(ref), tint(LINK_COLORS[lk.colorIdx % LINK_COLORS.length].slice(1))) : undefined);
       }
-      // the hotel name sits in a cell of its own above the room, in the hotel's colour; the green box below holds the room's own name
+      // the hotel name and the room's own name share the cell above the room («الفندق — اسم الغرفة»), in the hotel's colour
       const href = `${CA[c]}${r0 - 1}`;
-      sh.set(href, hn, fill ? styles.withFill(sh.styleOf(href), fill) : undefined);
-      const gref = `${CA[c]}${r0 + 7}`;
-      if (name) sh.set(gref, name, styles.withFill(sh.styleOf(gref), "C6E0B4", 6));
+      sh.set(href, [hn, name].filter(Boolean).join(" — "), fill ? styles.withFill(sh.styleOf(href), fill) : undefined);
       count[type] = (count[type] ?? 0) + 1; people += members.length;
     });
     // the statistics panel keeps its formulas; the cached values are written too so every viewer shows the right numbers
