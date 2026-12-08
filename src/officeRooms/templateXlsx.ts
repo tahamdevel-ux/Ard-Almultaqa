@@ -198,7 +198,8 @@ export async function renderOfficeRoomsTemplateXlsx(tripId: string): Promise<Buf
     old("A23", people, "COUNTA(K4:L9,I4:J9,G4:H9,E4:F9,C4:D9,A4:B9,K13:L18,I13:J18,G13:H18,E13:F18,C13:D18,A13:B18,K22:L27,I22:J27,G22:H27,E22:F27)");
     [["A24", "ثنائي", "T2"], ["A25", "ثلاثي", "T3"], ["A26", "رباعي", "T4"], ["A27", "خماسي", "T5"]].forEach(([ref, t, tc]) => old(ref, count[t] ?? 0, `COUNTIF(A3:L21,${tc})`));
     // the two spare rows of the panel: سداسي and سباعي (and the list of types they are picked from)
-    sh.set("T6", "سداسي"); sh.set("T7", "سباعي");
+    // the list of types (T1:T7) feeds the type drop-down and the COUNTIF of every count above: T3 (ثلاثي) was empty in the template, so the triple rooms were never counted
+    sh.set("T3", "ثلاثي"); sh.set("T6", "سداسي"); sh.set("T7", "سباعي");
     old("C28", "عدد الغرف السداسية"); old("A28", count["سداسي"] ?? 0, "COUNTIF(A3:L21,T6)");
     old("C29", "عدد الغرف السباعية"); old("A29", count["سباعي"] ?? 0, "COUNTIF(A3:L21,T7)");
     // colours of the «ارتباط» in the notes area

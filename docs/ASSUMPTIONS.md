@@ -258,3 +258,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 ## No agent symbols on office rooms (Dec 7)
 - Office rooms are plain numbers 1, 2, 3… (no more «s1» / «a2»): new rooms never get an agent code (`codeFor` always returns null), and a typed room number is digits only. The numbering is one sequence per trip.
 - Migration `20261207100000_room_codes_to_numbers` renumbers the existing rooms of every trip: coded rooms first (by code, then number), then the old plain ones, so no number repeats; nothing is deleted. After it, the old labels (s1…) no longer exist — staff who remember «s2» find it as a new number. The agent's own «رمز الغرفة» setting stays in the database but is not used for rooms. The rule «one agent per room on air trips» is unchanged (only the letter is gone).
+
+## Excel template: the room-type list (Dec 8)
+- The template's type list (cells T1:T7: سنكل، ثنائي، ثلاثي، رباعي، خماسي، سداسي، سباعي) feeds the type drop-down and every «عدد الغرف …» COUNTIF. Its third cell (ثلاثي) was empty, so «عدد الغرف الثلاثية» always showed 0 in Excel / Numbers and the drop-down had no «ثلاثي». The export now writes all seven names.
