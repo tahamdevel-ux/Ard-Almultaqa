@@ -264,3 +264,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## Editing a note from the trip table (Dec 8)
 - The «ملاحظات» column of the trip table has a small button («＋ ملاحظة» / «✎ تعديل») that opens a box to add, change or clear the pilgrim's note (his `healthNotes`) without opening the pilgrim. It shows only to roles that may see notes (`pilgrims.health`) AND edit pilgrims (`pilgrims.write`), and not on an archived trip; the server checks both again. Every change is written to the audit log.
+
+## الرجوع إلى الرحلة بعد حفظ المعتمر
+- عند فتح معتمر من جدول الرحلة يُمرَّر `returnTo` (مسار الرحلة مع البحث/الفلاتر)، فيعود الحفظ إلى نفس الرحلة بدل قائمة المعتمرين العامة. الصفحات الأخرى (البحث العام، صفحة الحجز) بلا تغيير.

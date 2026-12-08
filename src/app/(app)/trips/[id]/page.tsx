@@ -63,6 +63,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
     e.members.push(r.booking.pilgrim.firstName + " " + r.booking.pilgrim.familyName);
     groups.set(g.groupId, e);
   }
+  // saving a pilgrim opened from this table brings staff back here, with the same search / filters
+  const tripBack = encodeURIComponent(`/trips/${id}${(() => { const q = new URLSearchParams(); if (sp.q) q.set("q", sp.q); if (sp.notes) q.set("notes", sp.notes); if (sp.agent) q.set("agent", sp.agent); return q.toString() ? `?${q}` : ""; })()}`);
   const familyHeads = [...groups.values()].filter((g) => g.kind === "FAMILY" && g.head).map((g) => ({ bookingId: g.head!, name: g.headName ?? "" })); // «نقله إلى أسرة»
   const hotels = w || bw || can(user.role, "rooming.write") ? await db.hotel.findMany({ where: { deletedAt: null }, orderBy: { officialName: "asc" } }) : [];
   const hotelOpts: HotelOpt[] = hotels.map((h) => ({ id: h.id, name: h.localName ?? h.officialName, city: h.city }));
@@ -206,12 +208,12 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                 const comm = money ? cutOf(b) : 0;
                 const bal = money ? balance(b.priceAmount == null ? null : b.priceAmount - comm, b.payments.map((p) => ({ kind: p.kind, credited: Number(p.credited) }))) : null;
                 return (
-                  <tr key={b.id} data-href={`/pilgrims/${b.pilgrimId}`}>
+                  <tr key={b.id} data-href={`/pilgrims/${b.pilgrimId}?returnTo=${tripBack}`}>
                     <td className="td">{bw && <input form="groupform" type="checkbox" name="bookingIds" value={b.id} aria-label={`تحديد ${fullNameAr(b.pilgrim)}`} className="h-4 w-4" />}</td>
                     <td className="td text-center text-sm font-bold text-brand-mid" data-seq>{idx + 1}</td>
                     <td className="td">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Link className="font-bold text-ink hover:text-brand" href={`/pilgrims/${b.pilgrimId}`}>{fullNameAr(b.pilgrim)}</Link>
+                        <Link className="font-bold text-ink hover:text-brand" href={`/pilgrims/${b.pilgrimId}?returnTo=${tripBack}`}>{fullNameAr(b.pilgrim)}</Link>
                         {grp && grp.kind === "FAMILY" && grp.head === b.id && <HeadTag />}
                         {b.ageGroup !== "ADULT" && <span className="chip chip-gray">{AGE_LABELS[b.ageGroup]}</span>}
                         {links.get(b.id) && <LinkDot colorIdx={links.get(b.id)!.colorIdx} note={links.get(b.id)!.note} withNames={links.get(b.id)!.with} />}
@@ -270,7 +272,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     {seeNotes && <td className="td"><NoteEditor action={savePilgrimNote.bind(null, trip.id, b.id)} note={(b.pilgrim.healthNotes ?? "").trim()} canEdit={can(user.role, "pilgrims.write") && !archived} name={fullNameAr(b.pilgrim)} /></td>}
                     <td className="td text-end">
                       <RowMenu label={`إجراءات ${fullNameAr(b.pilgrim)}`}>
-                        <Link className="menu-item" href={`/pilgrims/${b.pilgrimId}`}>ملف المعتمر</Link>
+                        <Link className="menu-item" href={`/pilgrims/${b.pilgrimId}?returnTo=${tripBack}`}>ملف المعتمر</Link>
                         {money && <Link className="menu-item" href={`/bookings/${b.id}`}>حساب الحجز</Link>}
                         {bw && can(user.role, "pilgrims.write") && !archived && (() => {
                           // «إضافة فرد لعائلته»: the new-pilgrim form opens in this trip, linked to him (or to his family head), with the same agent / hotel / room type / food

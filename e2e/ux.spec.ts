@@ -435,3 +435,17 @@ test("notes: add and change a pilgrim's note from the trip table without opening
   await expect(row.getByText("حساسية من الغبار")).toHaveCount(0);
   await expect(row.getByText("＋ ملاحظة")).toBeVisible();
 });
+
+test("saving a pilgrim opened from the trip table returns to that trip (not the general list)", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  const tripPath = new URL(page.url()).pathname;
+  await page.waitForLoadState("networkidle");
+  await page.locator("tbody tr[data-href] a.font-bold").first().click();
+  await page.waitForURL(/\/pilgrims\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === tripPath);
+  expect(new URL(page.url()).pathname).toBe(tripPath);
+});
