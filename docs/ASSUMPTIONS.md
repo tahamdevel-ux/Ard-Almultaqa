@@ -261,3 +261,6 @@ Simplest option chosen where the brief is silent. Flag any you want changed.
 
 ## Excel template: the room-type list (Dec 8)
 - The template's type list (cells T1:T7: سنكل، ثنائي، ثلاثي، رباعي، خماسي، سداسي، سباعي) feeds the type drop-down and every «عدد الغرف …» COUNTIF. Its third cell (ثلاثي) was empty, so «عدد الغرف الثلاثية» always showed 0 in Excel / Numbers and the drop-down had no «ثلاثي». The export now writes all seven names.
+
+## Editing a note from the trip table (Dec 8)
+- The «ملاحظات» column of the trip table has a small button («＋ ملاحظة» / «✎ تعديل») that opens a box to add, change or clear the pilgrim's note (his `healthNotes`) without opening the pilgrim. It shows only to roles that may see notes (`pilgrims.health`) AND edit pilgrims (`pilgrims.write`), and not on an archived trip; the server checks both again. Every change is written to the audit log.

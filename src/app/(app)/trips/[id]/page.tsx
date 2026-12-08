@@ -9,6 +9,7 @@ import { fullNameAr, fullNameEn } from "@/server/pilgrims";
 import { normalizeSearch, searchTokens } from "@/domain/searchNorm";
 import { TripSearch } from "@/components/TripSearch";
 import { AgentFilter } from "@/components/AgentFilter";
+import { NoteEditor } from "@/components/NoteEditor";
 import { TripArchiveButton } from "@/components/TripArchiveButton";
 import { formatDate } from "@/domain/dates";
 import { HeadTag } from "@/components/HeadTag";
@@ -41,7 +42,7 @@ import { TRANSPORT_LABELS, TRIP_STATUS_LABELS } from "@/lib/labels";
 import { db } from "@/server/db";
 import { balance, formatMoney, round2 } from "@/domain/money";
 import { ROOM_TYPE_LABELS } from "@/domain/rooming";
-import { updateTripBasics, saveAsProgram, setTripHotels, addBus, addCar, addFlight, createCompanionGroup, bulkLink, setFamilyHead, dissolveGroup, removeBooking, setAccommodation, saveHotelPrices, saveTripExtras, saveHayaInfo, recalcPrices, saveTransport, mergeHotelRows, bulkAccommodation, bulkTransport } from "../actions";
+import { updateTripBasics, saveAsProgram, setTripHotels, addBus, addCar, addFlight, createCompanionGroup, bulkLink, setFamilyHead, dissolveGroup, removeBooking, setAccommodation, savePilgrimNote, saveHotelPrices, saveTripExtras, saveHayaInfo, recalcPrices, saveTransport, mergeHotelRows, bulkAccommodation, bulkTransport } from "../actions";
 import { DateInput } from "@/components/DateInput";
 
 export default async function TripPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; notes?: string; agent?: string }> }) {
@@ -266,7 +267,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                         </td>
                       );
                     })()}
-                    {seeNotes && <td className="td whitespace-pre-line text-sm">{(b.pilgrim.healthNotes ?? "").trim() || <span className="text-brand-mid">—</span>}</td>}
+                    {seeNotes && <td className="td"><NoteEditor action={savePilgrimNote.bind(null, trip.id, b.id)} note={(b.pilgrim.healthNotes ?? "").trim()} canEdit={can(user.role, "pilgrims.write") && !archived} name={fullNameAr(b.pilgrim)} /></td>}
                     <td className="td text-end">
                       <RowMenu label={`إجراءات ${fullNameAr(b.pilgrim)}`}>
                         <Link className="menu-item" href={`/pilgrims/${b.pilgrimId}`}>ملف المعتمر</Link>

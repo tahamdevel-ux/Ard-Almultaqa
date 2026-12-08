@@ -259,6 +259,24 @@ export async function setAccommodation(tripId: string, bookingId: string, _p: Tr
   });
 }
 
+/** Adds / changes / clears a pilgrim's note (ملاحظات = his health notes) from the trip table, without opening the pilgrim. Needs both «ملاحظات» viewing and pilgrim editing rights. */
+export async function savePilgrimNote(tripId: string, bookingId: string, _p: TripActionState, f: FormData): Promise<TripActionState> {
+  return guarded("pilgrims.health", async (u) => {
+    await requirePermission("pilgrims.write");
+    if (await isArchived(tripId)) return { error: ARCHIVED_MSG };
+    const note = String(f.get("note") ?? "").trim().slice(0, 1000);
+    const b = await db.booking.findFirst({ where: { id: bookingId, tripId, deletedAt: null }, select: { pilgrimId: true } });
+    if (!b) return { error: "الحجز غير موجود" };
+    await db.$transaction(async (tx) => {
+      const before = await tx.pilgrim.findUniqueOrThrow({ where: { id: b.pilgrimId } });
+      const after = await tx.pilgrim.update({ where: { id: b.pilgrimId }, data: { healthNotes: note || null } });
+      await auditChanges(tx, u, "Pilgrim", b.pilgrimId, before, after, ["healthNotes"] as never);
+    });
+    touch(tripId); revalidatePath("/pilgrims");
+    return { ok: true };
+  });
+}
+
 const TRIP_AUDITED = ["archivedAt", "tripNo", "name", "departDate", "returnDate", "capacity", "supervisorId", "status", "nightsMakkah", "nightsMadinah"] as const;
 
 /** Full edit of a trip (from the trips list). The transport type is fixed once the trip exists. */

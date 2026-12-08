@@ -416,3 +416,22 @@ test("sequence numbers: a «#» column numbers the pilgrims 1, 2, 3… in the tr
   const sections = await page.locator("tbody").evaluateAll((bodies) => bodies.map((b) => [...b.querySelectorAll("td[data-seq]")].map((c) => Number(c.textContent))));
   for (const s of sections) expect(s).toEqual(s.map((_, i) => i + 1));
 });
+
+test("notes: add and change a pilgrim's note from the trip table without opening him", async ({ page }) => {
+  await login(page);
+  await page.goto("/trips");
+  await page.locator("a[href^='/trips/']:not([href$='/new'])").first().click();
+  await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("tbody tr[data-href]").first();
+  const open = row.locator("summary", { hasText: /ملاحظة|تعديل/ }).filter({ hasText: /ملاحظة$|✎ تعديل/ }).last();
+  await open.click();
+  await row.locator("textarea[name=note]").fill("حساسية من الغبار");
+  await row.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(row.getByText("حساسية من الغبار")).toBeVisible();
+  await row.getByText("✎ تعديل").click();
+  await row.locator("textarea[name=note]").fill("");
+  await row.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(row.getByText("حساسية من الغبار")).toHaveCount(0);
+  await expect(row.getByText("＋ ملاحظة")).toBeVisible();
+});
