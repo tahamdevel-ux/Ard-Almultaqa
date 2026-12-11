@@ -5,7 +5,7 @@ import { AuthError, requirePermission } from "@/server/auth";
 import { canSeeTrip } from "@/server/trips";
 import { hayaData } from "@/outputs/viewmodels";
 import { fillHaya } from "@/outputs/haya";
-import { renderSeatMaps, renderTickets, renderFlightList, renderManifest, renderRooming } from "@/outputs/render";
+import { renderSeatMaps, renderTickets, renderFlightList, renderManifest, renderRooming, renderTripManifestXlsx } from "@/outputs/render";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,7 +29,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
     if (kind === "manifest") {
       const busId = url.searchParams.get("bus") ?? "";
-      buf = await renderManifest(id, busId, format, can(user.role, "pilgrims.health"));
+      if (busId === "all") buf = await renderTripManifestXlsx(id, can(user.role, "pilgrims.health"));
+      else buf = await renderManifest(id, busId, format, can(user.role, "pilgrims.health"));
     } else if (kind === "flight-list") buf = await renderFlightList(id, format, can(user.role, "pilgrims.health"));
     else if (kind === "tickets") buf = await renderTickets(id, format);
     else if (kind === "seat-map") buf = await renderSeatMaps(id, url.searchParams.get("bus") || undefined);

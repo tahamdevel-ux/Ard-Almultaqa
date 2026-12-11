@@ -33,6 +33,7 @@ export default async function PrintsPage({ params }: { params: Promise<{ id: str
       {land && (
         <Group title="بر">
           {trip.buses.map((b) => <span key={b.id} className="flex gap-1"><Btn href={out("manifest", `bus=${b.id}&format=pdf`)}>كشف {busName(b)} PDF</Btn><Btn href={out("manifest", `bus=${b.id}&format=xlsx`)}>Excel</Btn></span>)}
+          {trip.buses.length > 0 && <Btn href={out("manifest", "bus=all&format=xlsx")}>Excel — كل الرحلة (كل الباصات بصفحة واحدة)</Btn>}
           <Btn href={out("seat-map", "format=pdf")}>خريطة المقاعد (كل الباصات) PDF</Btn>
           {trip.buses.length === 0 && <span className="text-sm text-brand-mid">لا توجد باصات بعد</span>}
         </Group>

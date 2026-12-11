@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import ExcelJS from "exceljs";
 import { db } from "@/server/db";
 import { addPilgrimToTrips } from "@/server/bookings";
-import { renderFlightList, renderManifest } from "./render";
+import { renderFlightList, renderManifest, renderTripManifestXlsx } from "./render";
 
 const D = (s: string) => new Date(s + "T00:00:00Z");
 async function wipe() {
@@ -42,5 +42,28 @@ describe("pilgrim notes in the bus list and the flight list", () => {
     await db.pilgrim.updateMany({ data: { healthNotes: null } });
     const none = await sheetRows(await renderManifest(t.id, bus.id, "xlsx", true));
     expect(none.some((r) => r.includes("ملاحظات"))).toBe(false);
+  });
+});
+
+describe("whole-trip bus Excel", () => {
+  it("one sheet lists every bus with a bus column, seated people by bus and seat, unseated last", async () => {
+    const t = await db.trip.create({ data: { name: "رحلة", transportType: "LAND", capacity: 5 } });
+    const b1 = await db.bus.create({ data: { tripId: t.id, number: "1", seatCount: 40 } });
+    const b2 = await db.bus.create({ data: { tripId: t.id, number: "2", seatCount: 40 } });
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = await db.pilgrim.create({ data: { firstName: `ك${++n}`, fatherName: "ب", grandfatherName: "ج", familyName: "د", gender: "MALE", birthDate: D("1980-01-01"), passportNo: `K${96000000 + n}`, enGivenName: "A", enSurname: "B", passportExpiry: D("2035-01-01") } });
+      await addPilgrimToTrips(db, p.id, null, [t.id]);
+      ids.push(p.id);
+    }
+    const bk = await db.booking.findMany({ where: { tripId: t.id }, orderBy: { createdAt: "asc" } });
+    await db.seatAssignment.upsert({ where: { bookingId: bk[0].id }, update: { busId: b2.id, seatNo: 3 }, create: { bookingId: bk[0].id, busId: b2.id, seatNo: 3 } });
+    await db.seatAssignment.upsert({ where: { bookingId: bk[1].id }, update: { busId: b1.id, seatNo: 5 }, create: { bookingId: bk[1].id, busId: b1.id, seatNo: 5 } });
+    await db.seatAssignment.deleteMany({ where: { bookingId: bk[2].id } });
+    const rows = await sheetRows(await renderTripManifestXlsx(t.id));
+    const head = rows.find((r) => r.includes("الباص"))!;
+    expect(head[0]).toBe("الباص");
+    const data = rows.slice(rows.indexOf(head) + 1);
+    expect(data.map((r) => r[0])).toEqual(["باص 1", "باص 2", "بدون باص"]);
   });
 });

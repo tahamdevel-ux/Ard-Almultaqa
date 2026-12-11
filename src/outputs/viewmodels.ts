@@ -39,6 +39,25 @@ export async function manifestData(tripId: string, busId: string) {
   return { company, trip, bus, rows, title: `كشف الباص رقم ${bus.number}${bus.name ? ` — ${bus.name}` : ""}`, meta: joinMeta(tripMetaParts(trip)) };
 }
 
+/** Every passenger of a land trip in one list: bus by bus (bus number, then seat); active pilgrims without a bus seat come last. */
+export async function tripManifestData(tripId: string) {
+  const [company, trip] = await Promise.all([
+    getSetting("company"),
+    db.trip.findFirstOrThrow({ where: { id: tripId, deletedAt: null }, include: { buses: { orderBy: { number: "asc" } } } }),
+  ]);
+  const bookings = await db.booking.findMany({
+    where: { tripId, status: "ACTIVE", deletedAt: null },
+    include: { pilgrim: true, agent: true, tripHotel: { include: { hotel: true } }, seat: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const rows = bookings.map((b) => {
+    const bus = trip.buses.find((x) => x.id === b.seat?.busId);
+    return { busIdx: bus ? trip.buses.indexOf(bus) : trip.buses.length, bus: bus ? `باص ${bus.number}${bus.name ? ` (${bus.name})` : ""}` : "بدون باص", seat: b.seat?.seatNo ?? "", nameAr: fullNameAr(b.pilgrim), nameEn: fullNameEn(b.pilgrim), passportNo: b.pilgrim.passportNo, ...pilgrimExtras(b) };
+  });
+  rows.sort((a, b) => a.busIdx - b.busIdx || (Number(a.seat) || 1e9) - (Number(b.seat) || 1e9));
+  return { company, trip, rows, title: "كشف الرحلة — كل الباصات", meta: joinMeta(tripMetaParts(trip)) };
+}
+
 export async function flightListData(tripId: string) {
   const [company, trip] = await Promise.all([
     getSetting("company"),

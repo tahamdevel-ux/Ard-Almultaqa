@@ -3,7 +3,7 @@ import { esc, htmlToPdf, logoDataUri, pageHtml } from "./pdf";
 import { joinMeta, tripMetaParts } from "./meta";
 import { tripLabel } from "@/lib/tripLabel";
 import { buildXlsx } from "./xlsx";
-import { flightListData, manifestData } from "./viewmodels";
+import { flightListData, manifestData, tripManifestData } from "./viewmodels";
 
 type Company = { name: string; address: string; phones: string };
 
@@ -33,6 +33,20 @@ export async function renderManifest(tripId: string, busId: string, format: "pdf
       columns: cols.map(([header, width]) => ({ header, width })), rows: d.rows.map((r) => cols.map(([, , get]) => get(r))) });
   }
   return htmlToPdf(pageHtml(d.company as Company, d.title, esc(d.meta), info + table(headers, rows, [2, 3])));
+}
+
+/** One Excel sheet for the whole trip (all buses), with a «الباص» column. */
+export async function renderTripManifestXlsx(tripId: string, withNotes = false) {
+  const d = await tripManifestData(tripId);
+  const notes = withNotes && d.rows.some((r) => r.notes);
+  type Row = (typeof d.rows)[number];
+  const cols: [string, number, (r: Row) => string | number][] = [
+    ["الباص", 16, (r) => r.bus], ["المقعد", 8, (r) => r.seat], ["الاسم بالعربي", 34, (r) => r.nameAr], ["Name (passport)", 34, (r) => r.nameEn], ["اللقب بالإنكليزي", 18, (r) => r.surnameEn], ["رقم الجواز", 16, (r) => r.passportNo],
+    ...(notes ? [["ملاحظات", 40, (r: Row) => r.notes] as [string, number, (r: Row) => string]] : []),
+    ...EXTRA_XLSX,
+  ];
+  return buildXlsx({ name: "كل الباصات", title: `${d.title} — ${d.meta}`, company: d.company as Company,
+    columns: cols.map(([header, width]) => ({ header, width })), rows: d.rows.map((r) => cols.map(([, , get]) => get(r))) });
 }
 
 type Extra = { mother: string; notes: string; food: string; hotel: string; housing: string; phone: string; gender: string; ageGroup: string; agent: string; passportExpiry: string; birth: string };
