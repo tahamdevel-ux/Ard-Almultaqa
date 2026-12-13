@@ -4,6 +4,11 @@
 		output stdout
 		format console
 	}
-	reverse_proxy app:3000
+	# Node closes idle connections after 5 s; Caddy must drop its idle ones sooner, or it reuses a dead connection and answers 502 («connection reset by peer»)
+	reverse_proxy app:3000 {
+		transport http {
+			keepalive 3s
+		}
+	}
 	header Strict-Transport-Security "max-age=31536000"
 }
