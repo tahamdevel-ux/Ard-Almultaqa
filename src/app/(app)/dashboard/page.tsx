@@ -31,7 +31,7 @@ export default async function Dashboard() {
 
   const debts = money ? (await db.booking.findMany({
     where: { status: "ACTIVE", deletedAt: null, priceAmount: { not: null }, trip: { deletedAt: null, status: { not: "CANCELLED" } } },
-    include: { pilgrim: true, trip: true, payments: true },
+    select: { id: true, priceAmount: true, priceCurrency: true, pilgrim: { select: { firstName: true, fatherName: true, grandfatherName: true, familyName: true } }, trip: { select: { tripNo: true, name: true } }, payments: { select: { kind: true, credited: true } } },
   })).map((b) => ({ b, bal: balance(b.priceAmount, b.payments.map((p) => ({ kind: p.kind, credited: Number(p.credited) }))) ?? 0 })).filter((x) => x.bal > 0) : [];
   const totalDebt = debts.reduce((n, x) => n + x.bal, 0);
   debts.sort((a, b) => b.bal - a.bal);

@@ -21,10 +21,17 @@ async function loadBookings(f: AccountsFilter) {
     trip: { ...(f.hideArchived ? { archivedAt: null } : {}), ...(from ? { createdAt: { gte: from } } : {}) }, // archived trips count unless hidden
   };
   const rows = await db.booking.findMany({
-    where, include: { pilgrim: true, trip: true, agent: true, payments: true },
+    where, // only the columns the screens use (the whole pilgrim / payment rows of every booking made this page huge and slow)
+    select: {
+      id: true, tripId: true, agentId: true, status: true, priceAmount: true,
+      pilgrim: { select: { firstName: true, fatherName: true, grandfatherName: true, familyName: true } },
+      agent: { select: { id: true, name: true } }, payments: { select: { kind: true, credited: true } },
+    },
     orderBy: [{ trip: { createdAt: "desc" } }, { tripId: "desc" }, { createdAt: "asc" }],
   });
-  return rows.map((b) => ({
+  // the trips are loaded once and shared (joining the whole trip row onto every one of thousands of bookings was slow)
+  const trips = new Map((await db.trip.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.tripId))] } } })).map((t) => [t.id, t]));
+  return rows.map((r) => ({ ...r, trip: trips.get(r.tripId)! })).map((b) => ({
     b, status: b.status as "ACTIVE" | "CANCELLED",
     price: b.priceAmount, paid: paidTotal(b.payments.map((p) => ({ kind: p.kind, credited: Number(p.credited) }))),
   })).filter((r) => !r.b.trip.deletedAt || Math.abs(r.paid) > 0.004);

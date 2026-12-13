@@ -34,6 +34,9 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
     const s = p.toString();
     return "/accounts" + (s ? `?${s}` : "");
   };
+  const PAGE = 100; // the pilgrims tab shows 100 bookings per page (thousands of rows made the page megabytes big)
+  const pTotal = data.pilgrimRows.length, pPages = Math.max(1, Math.ceil(pTotal / PAGE)), pPage = Math.min(Math.max(1, Math.floor(Number(sp.page)) || 1), pPages);
+  const pilgrimPage = data.pilgrimRows.slice((pPage - 1) * PAGE, pPage * PAGE);
   const filterTrip = f.trip ? data.tripRows.find((t) => t.trip.id === f.trip)?.trip : undefined;
   const filterAgent = f.agent ? data.agents.find((a) => a.id === f.agent) : undefined;
 
@@ -102,7 +105,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
             <table className="rt w-full">
               <thead><tr><th className="th">الاسم</th><th className="th">الرحلة</th><th className="th">الوكيل</th><th className="th text-right">المطلوب</th><th className="th text-right">المستلم</th><th className="th text-right">الباقي</th></tr></thead>
               <tbody>
-                {data.pilgrimRows.map((r) => (
+                {pilgrimPage.map((r) => (
                   <tr key={r.bookingId} data-href={`/bookings/${r.bookingId}`} className="hover:bg-canvas">
                     <td className="td font-bold"><Link className="text-brand underline" href={`/bookings/${r.bookingId}`}>{r.name}</Link>{r.status === "CANCELLED" && <span className="chip chip-bad ms-2">ملغى</span>}</td>
                     <td className="td">{tripLabel(r.trip)}{r.deleted && <span className="chip chip-bad ms-1">محذوفة</span>}</td><td className="td">{r.agent?.name ?? "—"}</td>
@@ -114,6 +117,13 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
               </tbody>
             </table>
           </div>
+          {pPages > 1 && (
+            <nav className="flex items-center justify-between text-sm" aria-label="صفحات المعتمرين">
+              {pPage > 1 ? <Link className="btn-secondary" href={link({ trip: f.trip, agent: f.agent, due: f.onlyDue ? "1" : undefined, page: String(pPage - 1) })}>السابق</Link> : <span />}
+              <span className="text-brand-mid">صفحة {pPage} من {pPages} — {pTotal} حجز</span>
+              {pPage < pPages ? <Link className="btn-secondary" href={link({ trip: f.trip, agent: f.agent, due: f.onlyDue ? "1" : undefined, page: String(pPage + 1) })}>التالي</Link> : <span />}
+            </nav>
+          )}
         </section>
       )}
 
