@@ -6,7 +6,7 @@ import { AccommodationFields, type AccValues, type HotelOpt } from "@/components
 
 type Hit = { id: string; name: string; sub: string; inThis: boolean; trips: { id: string; label: string; dates: string; past: boolean }[] };
 
-export function AddPilgrimDialog({ tripId, hotels, defaults, priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice }: { priced?: { id: string; name: string }[]; air?: boolean; tables?: Record<string, { prices: Record<string, number>; noHousing: number | null }>; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; tripId: string; hotels: HotelOpt[]; defaults: { makkahHotelId: string; madinahHotelId: string } }) {
+export function AddPilgrimDialog({ tripId, hotels, defaults, priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice }: { priced?: { id: string; name: string }[]; air?: boolean; tables?: Record<string, { prices: Record<string, number>; noHousing: number | null; noFoodExempt?: boolean }>; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; tripId: string; hotels: HotelOpt[]; defaults: { makkahHotelId: string; madinahHotelId: string } }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const [q, setQ] = useState("");

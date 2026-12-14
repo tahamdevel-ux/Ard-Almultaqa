@@ -80,4 +80,21 @@ describe("«بدون طعام» discount of the trip", () => {
     expect(audit.groups).toHaveLength(0);
     expect((await db.booking.findUniqueOrThrow({ where: { id: b } })).ageGroup).toBe("CHILD");
   });
+
+  it("a hotel of the trip can be exempt: no-food pilgrims there get no discount, others still do; un-exempting and re-calculating restores it", async () => {
+    const { h, t, mk } = await setup(25);
+    const h2 = await db.hotel.create({ data: { officialName: "Makkah Two", city: "MAKKAH" } });
+    await db.tripHotel.create({ data: { tripId: t.id, hotelId: h2.id, prices: { create: [{ roomType: "DOUBLE", amount: 500 }] } } });
+    const a = await mk(), b = await mk();
+    const price = async (id: string) => (await db.booking.findUniqueOrThrow({ where: { id } })).priceAmount;
+    await db.tripHotel.update({ where: { tripId_hotelId: { tripId: t.id, hotelId: h2.id } }, data: { noFoodExempt: true } });
+    await applyAccommodation(t.id, a, { makkahHotelId: h.id, roomType: "DOUBLE", food: "0" } as never);
+    await applyAccommodation(t.id, b, { makkahHotelId: h2.id, roomType: "DOUBLE", food: "0" } as never);
+    expect(await price(a)).toBe(475); // not exempt
+    expect(await price(b)).toBe(500); // exempt hotel: no discount
+    expect((await auditTripPrices(t.id)).differs).toBe(0);
+    await db.tripHotel.update({ where: { tripId_hotelId: { tripId: t.id, hotelId: h2.id } }, data: { noFoodExempt: false } });
+    await recalcTripPrices(user as never, t.id);
+    expect(await price(b)).toBe(475);
+  });
 });

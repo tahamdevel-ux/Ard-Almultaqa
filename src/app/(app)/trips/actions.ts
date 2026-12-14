@@ -404,6 +404,15 @@ export async function saveTripExtras(tripId: string, _p: TripActionState, f: For
       const before = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
       const after = await tx.trip.update({ where: { id: tripId }, data: { foodDefault: s(f, "foodDefault") === "1", sarfAmount: sarf, agentCommission: comm, noFoodDiscount: noFood, childPrice: childD, infantPrice: infantD } });
       await auditChanges(tx, u, "Trip", tripId, before, after, ["foodDefault", "sarfAmount", "agentCommission", "noFoodDiscount", "childPrice", "infantPrice"] as never);
+      // hotels of this trip exempt from the no-food discount (the checked ones)
+      const exempt = new Set(f.getAll("noFoodExempt").map(String));
+      for (const th of await tx.tripHotel.findMany({ where: { tripId }, include: { hotel: true } })) {
+        const want = exempt.has(th.hotelId);
+        if (th.noFoodExempt !== want) {
+          await tx.tripHotel.update({ where: { id: th.id }, data: { noFoodExempt: want } });
+          await tx.auditLog.create({ data: { userId: u.id, userName: u.name, entity: "TripHotel", entityId: th.id, field: "noFoodExempt", oldValue: String(th.noFoodExempt), newValue: String(want) } });
+        }
+      }
       for (const a of agents) {
         const v = num(s(f, `ag_${a.id}`));
         if (v == null || Number.isNaN(v) || v < 0) await tx.tripAgentCommission.deleteMany({ where: { tripId, agentId: a.id } });

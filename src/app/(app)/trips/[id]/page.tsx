@@ -17,7 +17,7 @@ import { TRIP_ROLE_LABELS } from "@/domain/tripRoles";
 import { busLabel, dateRangeLabel, tripLabel } from "@/lib/tripLabel";
 import { DeleteBusButton } from "@/components/BusTools";
 import { AddPilgrimDialog } from "@/components/AddPilgrimDialog";
-import { computePrice, priceAdjust, discountParts, AGE_LABELS } from "@/domain/pricing";
+import { computePrice, priceAdjust, discountParts, tripFor, AGE_LABELS } from "@/domain/pricing";
 import { seatsLabel, vacancyLabel } from "@/domain/labels";
 import { TransportCell } from "@/components/TransportCell";
 import { effectiveMode, transportText } from "@/domain/transport";
@@ -75,8 +75,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const money = can(user.role, "payments.view"), pw = can(user.role, "prices.write") && !archived;
   const seeNotes = can(user.role, "pilgrims.health");
   const tripHotels = await loadTripHotels(trip.id);
-  const hotelRows: HotelRow[] = await Promise.all(tripHotels.map(async (h) => ({ hotelId: h.hotelId, name: hotelName(h.hotel), used: await db.booking.count({ where: { tripHotelId: h.id, deletedAt: null } }), prices: Object.fromEntries(h.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: h.noHousingPrice })));
-  const priceTables = Object.fromEntries(hotelRows.map((r) => [r.hotelId, { prices: r.prices, noHousing: r.noHousingPrice }]));
+  const hotelRows: HotelRow[] = await Promise.all(tripHotels.map(async (h) => ({ hotelId: h.hotelId, name: hotelName(h.hotel), used: await db.booking.count({ where: { tripHotelId: h.id, deletedAt: null } }), prices: Object.fromEntries(h.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: h.noHousingPrice, noFoodExempt: h.noFoodExempt })));
+  const priceTables = Object.fromEntries(hotelRows.map((r) => [r.hotelId, { prices: r.prices, noHousing: r.noHousingPrice, noFoodExempt: r.noFoodExempt }]));
   const priceAudit = money ? await auditTripPrices(trip.id) : { total: 0, noPrice: 0, differs: 0, manual: 0, groups: [], duplicateHotels: [], badPayments: 0, paymentsOnInactive: 0 };
   const allAgents = money && pw ? await db.agent.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
   const agentOverrides = new Map((await db.tripAgentCommission.findMany({ where: { tripId: trip.id } })).map((c) => [c.agentId, c.amount]));
@@ -251,7 +251,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                               if (b.priceManual) return <span className="chip chip-gray" title="سعر مكتوب يدوياً">يدوي</span>;
                               const th = tripHotels.find((h) => h.id === b.tripHotelId);
                               if (!th) return null;
-                              const rr = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType: (b.roomType as never) ?? null, noHousing: b.noHousing, sarfByPilgrim: b.sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust(b, trip) });
+                              const rr = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType: (b.roomType as never) ?? null, noHousing: b.noHousing, sarfByPilgrim: b.sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust(b, tripFor(trip, th)) });
                               return rr.ok && rr.amount !== b.priceAmount ? <span className="chip chip-warn" title={`جدول الفندق يعطي ${formatMoney(rr.amount, "USD")}`}>≠ الجدول</span> : null;
                             })()}
                           </div>
@@ -262,7 +262,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     )}
                     {money && (() => {
                       // «الخصم»: what was taken off this pilgrim's price and why (today: no food; a hand-typed price carries no automatic discount)
-                      const parts = !b.priceManual && b.priceAmount != null ? discountParts(b, trip) : [];
+                      const parts = !b.priceManual && b.priceAmount != null ? discountParts(b, tripFor(trip, tripHotels.find((h) => h.id === b.tripHotelId))) : [];
                       return (
                         <td className="td text-sm">
                           {parts.length ? parts.map((p) => <div key={p.reason}><div className="font-bold text-emerald-800">{formatMoney(p.amount, "USD")}</div><div className="text-xs text-brand-mid">خصم: {p.reason}</div></div>) : <span className="text-brand-mid">—</span>}
@@ -385,7 +385,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         <section className="card space-y-2">
           <h2 className="font-bold">الطعام والتصريف وعمولة الوكيل</h2>
           <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice }}
-            agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} />
+            agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} hotels={hotelRows.map((r) => ({ hotelId: r.hotelId, name: r.name, exempt: r.noFoodExempt }))} />
         </section>
       )}
 

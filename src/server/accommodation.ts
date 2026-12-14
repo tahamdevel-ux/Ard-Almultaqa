@@ -4,7 +4,7 @@ import { withTripLock } from "./buses";
 import { assignOfficeRooms, gatherFamilyOfBooking, placeInRoomByLabel } from "@/officeRooms/service";
 import { busRoleConflict } from "./buses";
 import { isTripRole, type TripRole } from "@/domain/tripRoles";
-import { computePrice, type RoomKind, priceAdjust, type AgeGroup } from "@/domain/pricing";
+import { computePrice, type RoomKind, priceAdjust, tripFor, type AgeGroup } from "@/domain/pricing";
 import { checkNoHousing } from "./tripHotels";
 import { canPlace, ROOM_BEDS, type Occupant } from "@/domain/rooming";
 import { ageOn } from "@/domain/mahram";
@@ -140,7 +140,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       }
       if (!th && (noHousing || roomType) && !b.priceManual && b.priceAmount == null) throw new RollbackError("اختر فندق مكة — هو الذي يحدد السعر");
       if (th && !b.priceManual && (noHousing || roomType || installments || b.installments)) { // a price typed by hand is never recomputed
-        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments }, trip) });
+        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments }, tripFor(trip, th)) });
         if (!r.ok) throw new RollbackError(r.error);
         if (installments && !b.installments) { // the account becomes zero: refuse when money was already received
           const paid = paidTotal((await tx.payment.findMany({ where: { bookingId } })).map((p) => ({ kind: p.kind, credited: Number(p.credited) })));

@@ -8,7 +8,7 @@ export type HotelOpt = { id: string; name: string; city: "MAKKAH" | "MADINAH" };
 export type AccValues = { makkahHotelId: string; madinahHotelId: string; roomType: string; makkahRoomNo: string; madinahRoomNo: string; officeRoom?: string; tripRole?: string; housing?: string; food?: string; sarf?: string; installments?: string; installmentMonths?: string; ageGroup?: string; headOf?: string; minor?: boolean; familyHeadName?: string };
 export type PricedHotel = { id: string; name: string };
 /** Price table of one priced hotel (USD), for the live price line. */
-export type PriceTables = Record<string, { prices: Record<string, number>; noHousing: number | null }>;
+export type PriceTables = Record<string, { prices: Record<string, number>; noHousing: number | null; noFoodExempt?: boolean }>;
 const TYPES = [["", "—"], ["SINGLE", "سنكل"], ["DOUBLE", "ثنائية"], ["TRIPLE", "ثلاثية"], ["QUAD", "رباعية"], ["QUINT", "خماسية"], ["SEXT", "سداسية"], ["SEPT", "سباعية"]];
 
 /** Hotel per city, room type and room numbers for one pilgrim. Names match accommodationFromForm(). */
@@ -18,7 +18,7 @@ export function AccommodationFields({ hotels, values, onChange, idPrefix = "acc"
     if (!tables || !Object.keys(tables).length) return null;
     const tb = tables[values.makkahHotelId] ?? (priced && priced.length === 1 ? tables[priced[0].id] : undefined);
     if (!tb) return { text: "اختر فندق مكة لعرض السعر", ok: false };
-    const r = computePrice({ table: { prices: tb.prices, noHousingPrice: tb.noHousing }, roomType: (values.roomType || null) as never, noHousing: values.housing === "NO", sarfByPilgrim: values.sarf === "PILGRIM", sarfAmount: sarfAmount ?? null, withFood: values.food !== "0", noFoodDiscount: noFoodDiscount ?? null, ageGroup: (values.ageGroup as never) || "ADULT", childPrice: childPrice ?? null, infantPrice: infantPrice ?? null, installments: values.installments === "1" });
+    const r = computePrice({ table: { prices: tb.prices, noHousingPrice: tb.noHousing }, roomType: (values.roomType || null) as never, noHousing: values.housing === "NO", sarfByPilgrim: values.sarf === "PILGRIM", sarfAmount: sarfAmount ?? null, withFood: values.food !== "0", noFoodDiscount: tb.noFoodExempt ? null : noFoodDiscount ?? null, ageGroup: (values.ageGroup as never) || "ADULT", childPrice: childPrice ?? null, infantPrice: infantPrice ?? null, installments: values.installments === "1" });
     if (!r.ok) return { text: r.error, ok: false };
     if (values.installments === "1") return { text: "أقساط: حسابه صفر (لا يُطلب منه مبلغ)", ok: true };
     const agePrice = agePriceOf((values.ageGroup as never) || "ADULT", { childPrice, infantPrice });

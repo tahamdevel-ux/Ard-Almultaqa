@@ -25,6 +25,10 @@ interface TripDiscounts { noFoodDiscount: number | null; childPrice: number | nu
 export function priceAdjust(b: { withFood: boolean; ageGroup: AgeGroup; installments?: boolean }, t: TripDiscounts) {
   return { withFood: b.withFood, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true };
 }
+/** The trip as far as one hotel is concerned: a hotel exempt from the «بدون طعام» discount gets none (spread the result into priceAdjust / discountParts / totalDiscount). */
+export function tripFor<T extends { noFoodDiscount: number | null }>(t: T, th: { noFoodExempt?: boolean } | null | undefined): T {
+  return th?.noFoodExempt ? { ...t, noFoodDiscount: null } : t;
+}
 /** The trip's own price for this booking's age group (child / infant), or null when it has none (the hotel's room price applies). */
 export function agePriceOf(ageGroup: AgeGroup | undefined, t: { childPrice?: number | null; infantPrice?: number | null }): number | null {
   const v = ageGroup === "INFANT" ? t.infantPrice : ageGroup === "CHILD" ? t.childPrice : null;

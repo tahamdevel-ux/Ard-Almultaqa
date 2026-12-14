@@ -535,6 +535,7 @@ model TripHotel {
   trip           Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
   hotelId        String
   hotel          Hotel    @relation(fields: [hotelId], references: [id])
+  noFoodExempt   Boolean  @default(false) // the trip's «بدون طعام» discount does NOT apply to pilgrims of this hotel
   noHousingPrice Decimal? @db.Decimal(14, 2) // "بدون سكن": fixed price for this hotel on this trip (empty = not offered)
   prices         TripHotelPrice[]
   bookings       Booking[]

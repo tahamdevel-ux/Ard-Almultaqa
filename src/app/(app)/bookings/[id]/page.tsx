@@ -1,4 +1,4 @@
-import { AGE_LABELS, agePriceOf, discountParts, totalDiscount } from "@/domain/pricing";
+import { AGE_LABELS, agePriceOf, discountParts, totalDiscount, tripFor } from "@/domain/pricing";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -68,8 +68,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
 
       {b.priceAmount != null && (() => {
         const th = b.tripHotel, table = th ? (b.noHousing ? th.noHousingPrice : th.prices.find((p) => p.roomType === b.roomType)?.amount) : null;
-        const parts = discountParts(b, b.trip); // the trip's optional discounts: no food, child, infant
-        const foodCut = totalDiscount(b, b.trip);
+        const parts = discountParts(b, tripFor(b.trip, b.tripHotel)); // the trip's optional discounts: no food, child, infant
+        const foodCut = totalDiscount(b, tripFor(b.trip, b.tripHotel));
         const agePrice = agePriceOf(b.ageGroup, b.trip);
         const expected = b.installments ? 0 : agePrice != null ? Math.max(0, Math.round((agePrice + b.sarfAmount - foodCut) * 100) / 100) : table == null ? null : Math.max(0, Math.round((table + b.sarfAmount - foodCut) * 100) / 100);
         return (
