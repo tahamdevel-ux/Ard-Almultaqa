@@ -227,6 +227,7 @@ model Trip {
   departGovernorate String?  // محافظة الانطلاق
   routeText     String?      // طريق الانطلاق
   sequenceNo    String?      // التسلسل
+  pickHotelManually Boolean   @default(false) // true: no Makkah hotel is ever pre-selected or assigned automatically; the employee picks it for every pilgrim
   foodDefault   Boolean       @default(true) // default food option of its pilgrims (with food)
   childDiscount Decimal?      @db.Decimal(14, 2) // optional: USD taken off the price of a CHILD (طفل) of this trip
   infantDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of an INFANT (رضيع) of this trip

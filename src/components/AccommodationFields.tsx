@@ -12,11 +12,11 @@ export type PriceTables = Record<string, { prices: Record<string, number>; noHou
 const TYPES = [["", "—"], ["SINGLE", "سنكل"], ["DOUBLE", "ثنائية"], ["TRIPLE", "ثلاثية"], ["QUAD", "رباعية"], ["QUINT", "خماسية"], ["SEXT", "سداسية"], ["SEPT", "سباعية"]];
 
 /** Hotel per city, room type and room numbers for one pilgrim. Names match accommodationFromForm(). */
-export function AccommodationFields({ hotels, values, onChange, idPrefix = "acc", nameSuffix = "", priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { heads?: { bookingId: string; name: string }[]; hotels: HotelOpt[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; values: AccValues; onChange?: (v: AccValues) => void; idPrefix?: string; nameSuffix?: string }) {
+export function AccommodationFields({ manualHotel, hotels, values, onChange, idPrefix = "acc", nameSuffix = "", priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; hotels: HotelOpt[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; values: AccValues; onChange?: (v: AccValues) => void; idPrefix?: string; nameSuffix?: string }) {
   const set = (k: keyof AccValues) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => onChange?.({ ...values, [k]: e.target.value });
   const preview = (() => {
     if (!tables || !Object.keys(tables).length) return null;
-    const tb = tables[values.makkahHotelId] ?? (priced && priced.length === 1 ? tables[priced[0].id] : undefined);
+    const tb = tables[values.makkahHotelId] ?? (!manualHotel && priced && priced.length === 1 ? tables[priced[0].id] : undefined);
     if (!tb) return { text: "اختر فندق مكة لعرض السعر", ok: false };
     const r = computePrice({ table: { prices: tb.prices, noHousingPrice: tb.noHousing }, roomType: (values.roomType || null) as never, noHousing: values.housing === "NO", sarfByPilgrim: values.sarf === "PILGRIM", sarfAmount: sarfAmount ?? null, withFood: values.food !== "0", noFoodDiscount: tb.noFoodExempt ? null : noFoodDiscount ?? null, ageGroup: (values.ageGroup as never) || "ADULT", childPrice: childPrice ?? null, infantPrice: infantPrice ?? null, installments: values.installments === "1" });
     if (!r.ok) return { text: r.error, ok: false };
@@ -87,7 +87,7 @@ export function AccommodationFields({ hotels, values, onChange, idPrefix = "acc"
 }
 
 /** Inline editor for an existing booking (trip page row). */
-export function AccommodationEditor({ action, hotels, values, summary, priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { heads?: { bookingId: string; name: string }[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; action: (p: TripActionState, f: FormData) => Promise<TripActionState>; hotels: HotelOpt[]; values: AccValues; summary: React.ReactNode }) {
+export function AccommodationEditor({ manualHotel, action, hotels, values, summary, priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; action: (p: TripActionState, f: FormData) => Promise<TripActionState>; hotels: HotelOpt[]; values: AccValues; summary: React.ReactNode }) {
   const [st, fa, pending] = useActionState(action, {} as TripActionState);
   const pop = usePopover(st.ok ? st : null);
   const [vals, setVals] = useState<AccValues>(values); // controlled: the price line follows what is chosen
@@ -98,7 +98,7 @@ export function AccommodationEditor({ action, hotels, values, summary, priced, a
       <details ref={pop} className="relative mt-1" onToggle={(e) => setIsOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary className="btn-ghost btn-sm inline-flex cursor-pointer list-none">تعديل التسكين</summary>
         {isOpen && <form action={fa} className="absolute end-0 z-30 mt-1 w-80 max-w-[85vw] space-y-3 rounded-xl border border-line bg-white p-3 shadow-xl">
-          <AccommodationFields hotels={hotels} priced={priced} air={air} tables={tables} sarfAmount={sarfAmount} noFoodDiscount={noFoodDiscount} childPrice={childPrice} infantPrice={infantPrice} heads={heads} values={vals} onChange={setVals} idPrefix={"e" + values.roomType + values.makkahRoomNo + values.madinahRoomNo} />
+          <AccommodationFields manualHotel={manualHotel} hotels={hotels} priced={priced} air={air} tables={tables} sarfAmount={sarfAmount} noFoodDiscount={noFoodDiscount} childPrice={childPrice} infantPrice={infantPrice} heads={heads} values={vals} onChange={setVals} idPrefix={"e" + values.roomType + values.makkahRoomNo + values.madinahRoomNo} />
           <div className="flex items-center gap-2">
             <button className="btn btn-sm" disabled={pending}>حفظ التسكين</button>
             {st.error && <p role="alert" className="text-xs font-bold text-red-700">{st.error}</p>}

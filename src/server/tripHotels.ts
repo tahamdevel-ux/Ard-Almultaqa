@@ -142,12 +142,13 @@ export async function auditTripPrices(tripId: string): Promise<PriceAudit> {
 export async function recalcTripPrices(user: SessionUser, tripId: string) {
   return db.$transaction(async (tx) => {
     const hotels = await tx.tripHotel.findMany({ where: { tripId } });
+    const manualHotel = (await tx.trip.findUniqueOrThrow({ where: { id: tripId }, select: { pickHotelManually: true } })).pickHotelManually;
     const bookings = await tx.booking.findMany({ where: { tripId, status: "ACTIVE", deletedAt: null } });
     const out = { updated: 0, unchanged: 0, skippedManual: 0, noHotel: 0, noRoomType: 0, noTablePrice: 0 };
     for (const b of bookings) {
       if (b.priceManual) { out.skippedManual++; continue; }
       let thId = b.tripHotelId;
-      if (!thId && hotels.length === 1) { thId = hotels[0].id; await tx.booking.update({ where: { id: b.id }, data: { tripHotelId: thId } }); }
+      if (!thId && hotels.length === 1 && !manualHotel) { thId = hotels[0].id; await tx.booking.update({ where: { id: b.id }, data: { tripHotelId: thId } }); }
       if (!thId) { out.noHotel++; continue; }
       if (!b.noHousing && !b.roomType) { out.noRoomType++; continue; }
       const before = b.priceAmount;

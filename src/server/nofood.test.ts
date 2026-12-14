@@ -97,4 +97,23 @@ describe("«بدون طعام» discount of the trip", () => {
     await recalcTripPrices(user as never, t.id);
     expect(await price(b)).toBe(475);
   });
+
+  it("«اختيار الفندق يدوياً»: with one priced hotel a booking without a hotel is NOT given it automatically (a trip without the option still is)", async () => {
+    const { h, t, mk } = await setup(null);
+    const a = await mk();
+    await db.trip.update({ where: { id: t.id }, data: { pickHotelManually: true } });
+    const r = await applyAccommodation(t.id, a, { roomType: "DOUBLE" } as never);
+    expect((await db.booking.findUniqueOrThrow({ where: { id: a } })).tripHotelId).toBeNull();
+    expect(r.ok).toBe(false); // no hotel chosen: asked to pick one, nothing assigned
+    await recalcTripPrices(user as never, t.id);
+    expect((await db.booking.findUniqueOrThrow({ where: { id: a } })).tripHotelId).toBeNull();
+    // an explicit choice still works
+    expect((await applyAccommodation(t.id, a, { makkahHotelId: h.id, roomType: "DOUBLE" } as never)).ok).toBe(true);
+    expect((await db.booking.findUniqueOrThrow({ where: { id: a } })).tripHotelId).not.toBeNull();
+    // and without the option the only hotel is still assigned
+    await db.trip.update({ where: { id: t.id }, data: { pickHotelManually: false } });
+    const b = await mk();
+    await applyAccommodation(t.id, b, { roomType: "DOUBLE" } as never);
+    expect((await db.booking.findUniqueOrThrow({ where: { id: b } })).tripHotelId).not.toBeNull();
+  });
 });

@@ -126,7 +126,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       // the price comes ONLY from an explicit choice: the hotel picked now, else the one already on the booking, else the trip's only priced hotel.
       // Never from the trip's old default hotel (that silently priced pilgrims from a stale list).
       const th = a.makkahHotelId ? offered.find((h) => h.hotelId === a.makkahHotelId) ?? null
-        : offered.find((h) => h.id === b.tripHotelId) ?? (offered.length === 1 ? offered[0] : null);
+        : offered.find((h) => h.id === b.tripHotelId) ?? (offered.length === 1 && !trip.pickHotelManually ? offered[0] : null); // «اختيار الفندق يدوياً»: never auto-assign
       if (a.makkahHotelId && !th) throw new RollbackError("فندق مكة غير مُدرج في أسعار الرحلة");
       if (th) data.tripHotelId = th.id;
       const noHousing = a.housing !== undefined ? a.housing === "NO" : b.noHousing;

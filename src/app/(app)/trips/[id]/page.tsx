@@ -129,7 +129,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         </div>
         <div className="flex items-center gap-2">
           {bw && can(user.role, "pilgrims.write") && !archived && <Link className="btn" href={`/pilgrims/new?trip=${trip.id}&returnTo=${encodeURIComponent(`/trips/${trip.id}`)}`}><Icon name="plus" size={16} />معتمر جديد</Link>}
-          {bw && <AddPilgrimDialog tripId={trip.id} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childPrice={trip.childPrice} infantPrice={trip.infantPrice} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} defaults={{ makkahHotelId: trip.makkahHotelId ?? "", madinahHotelId: trip.madinahHotelId ?? "" }} />}
+          {bw && <AddPilgrimDialog manualHotel={trip.pickHotelManually} tripId={trip.id} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childPrice={trip.childPrice} infantPrice={trip.infantPrice} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} defaults={{ makkahHotelId: trip.makkahHotelId ?? "", madinahHotelId: trip.madinahHotelId ?? "" }} />}
           <RowMenu label="إجراءات الرحلة">
             {w && <Link className="menu-item" href={`/trips/${trip.id}/edit`}>تعديل الرحلة</Link>}
             {can(user.role, "outputs.view") && <Link className="menu-item" href={`/trips/${trip.id}/prints`}>المطبوعات</Link>}
@@ -234,7 +234,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     </td>
                     <td className="td">
                       {accWrite ? (
-                        <AccommodationEditor action={setAccommodation.bind(null, trip.id, b.id)} heads={familyHeads.filter((h) => h.bookingId !== b.id)} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childPrice={trip.childPrice} infantPrice={trip.infantPrice} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} summary={accSummary}
+                        <AccommodationEditor manualHotel={trip.pickHotelManually} action={setAccommodation.bind(null, trip.id, b.id)} heads={familyHeads.filter((h) => h.bookingId !== b.id)} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childPrice={trip.childPrice} infantPrice={trip.infantPrice} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} summary={accSummary}
                           values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", ageGroup: b.ageGroup, installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), sarf: b.sarfNotEntitled ? "NONE" : b.sarfByPilgrim ? "PILGRIM" : "COMPANY", minor: ageOn(b.pilgrim.birthDate, trip.departDate ?? new Date()) < 18, familyHeadName: grp && grp.kind === "FAMILY" && grp.head !== b.id ? grp.headName ?? undefined : undefined, tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
                       ) : <div className="text-sm">{accSummary}</div>}
                     </td>
@@ -384,7 +384,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
       {money && pw && (
         <section className="card space-y-2">
           <h2 className="font-bold">الطعام والتصريف وعمولة الوكيل</h2>
-          <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice }}
+          <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ pickHotelManually: trip.pickHotelManually, foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice }}
             agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} hotels={hotelRows.map((r) => ({ hotelId: r.hotelId, name: r.name, exempt: r.noFoodExempt }))} />
         </section>
       )}

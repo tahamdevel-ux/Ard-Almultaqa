@@ -43,7 +43,7 @@ export function HotelPricesForm({ action, rows, candidates }: { action: Act; row
   );
 }
 
-export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { hotels?: { hotelId: string; name: string; exempt?: boolean }[]; action: Act; air: boolean; values: { foodDefault: boolean; sarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
+export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { hotels?: { hotelId: string; name: string; exempt?: boolean }[]; action: Act; air: boolean; values: { pickHotelManually?: boolean; foodDefault: boolean; sarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
   const [st, fa, pending] = useActionState(action, {} as TripActionState);
   return (
     <form action={fa} className="space-y-2">
@@ -51,6 +51,12 @@ export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { h
         <div><label className="label" htmlFor="foodDefault">الطعام (افتراضي المعتمرين)</label>
           <select id="foodDefault" name="foodDefault" className="input w-36" defaultValue={values.foodDefault ? "1" : "0"}><option value="1">مع طعام</option><option value="0">بدون طعام</option></select></div>
         <div><label className="label" htmlFor="noFoodDiscount">خصم من لا يأخذ طعاماً (دولار) — اختياري</label><input id="noFoodDiscount" name="noFoodDiscount" type="number" min={0} step="0.01" className="input w-40" dir="ltr" defaultValue={values.noFoodDiscount ?? ""} placeholder="بلا خصم" title="يُخصم من سعر كل معتمر اختير له «بدون طعام». اتركه فارغاً إذا لا يوجد خصم." /></div>
+        <div className="flex items-end pb-2">
+          <input type="hidden" name="pickHotelManually" value="0" />
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-bold" title="لا يُختار أي فندق مسبقاً عند إضافة معتمر، ولا يُعيَّن تلقائياً حتى لو كان فندق الرحلة المسعّر واحداً: أنت تختاره لكل معتمر.">
+            <input type="checkbox" name="pickHotelManually" value="1" defaultChecked={!!values.pickHotelManually} className="h-4 w-4" />أحدد فندق مكة يدوياً لكل معتمر (بلا فندق افتراضي)
+          </label>
+        </div>
         {hotels.length > 0 && (
           <fieldset className="rounded-lg border border-line px-3 py-2">
             <legend className="px-1 text-xs font-bold text-brand-mid">فنادق مستثناة من خصم الطعام (بدون طعام فيها = بلا خصم)</legend>

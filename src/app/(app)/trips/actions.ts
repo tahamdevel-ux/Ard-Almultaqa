@@ -402,8 +402,8 @@ export async function saveTripExtras(tripId: string, _p: TripActionState, f: For
     for (const a of agents) { const v = num(s(f, `ag_${a.id}`)); if (v != null && !Number.isNaN(v) && v >= 0 && !isMoney(v)) return { error: "المبلغ غير صحيح (حتى خانتين عشريتين)" }; }
     await db.$transaction(async (tx) => {
       const before = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
-      const after = await tx.trip.update({ where: { id: tripId }, data: { foodDefault: s(f, "foodDefault") === "1", sarfAmount: sarf, agentCommission: comm, noFoodDiscount: noFood, childPrice: childD, infantPrice: infantD } });
-      await auditChanges(tx, u, "Trip", tripId, before, after, ["foodDefault", "sarfAmount", "agentCommission", "noFoodDiscount", "childPrice", "infantPrice"] as never);
+      const after = await tx.trip.update({ where: { id: tripId }, data: { pickHotelManually: s(f, "pickHotelManually") === "1", foodDefault: s(f, "foodDefault") === "1", sarfAmount: sarf, agentCommission: comm, noFoodDiscount: noFood, childPrice: childD, infantPrice: infantD } });
+      await auditChanges(tx, u, "Trip", tripId, before, after, ["pickHotelManually", "foodDefault", "sarfAmount", "agentCommission", "noFoodDiscount", "childPrice", "infantPrice"] as never);
       // hotels of this trip exempt from the no-food discount (the checked ones)
       const exempt = new Set(f.getAll("noFoodExempt").map(String));
       for (const th of await tx.tripHotel.findMany({ where: { tripId }, include: { hotel: true } })) {
