@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { db } from "@/server/db";
 import { requirePage } from "@/server/auth";
 import { getSetting } from "@/server/settings";

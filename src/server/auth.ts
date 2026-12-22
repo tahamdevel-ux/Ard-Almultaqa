@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import crypto from "crypto";
@@ -81,10 +82,11 @@ export async function getUserByToken(token: string | undefined): Promise<Session
   return { id: s.user.id, username: s.user.username, name: s.user.name, role: s.user.role };
 }
 
-export async function currentUser(): Promise<SessionUser | null> {
+/** The signed-in user; looked up once per request (the layout and the page both ask). */
+export const currentUser = cache(async (): Promise<SessionUser | null> => {
   const jar = await cookies();
   return getUserByToken(jar.get(SESSION_COOKIE)?.value);
-}
+});
 
 /** Pages: redirect to login or to the forbidden page. */
 export async function requirePage(perm: Permission): Promise<SessionUser> {

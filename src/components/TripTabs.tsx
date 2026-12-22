@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** Trip tabs: details, buses and seats, internal rooming, prints. */
 export function TripTabs({ tripId, active, land, rooming, prints }: { tripId: string; active: "details" | "prints"; land: boolean; rooming: boolean; prints: boolean }) {

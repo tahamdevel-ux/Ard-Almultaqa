@@ -1,6 +1,6 @@
 import { loadLinks } from "@/server/links";
 import { LinkDot } from "@/components/LinkDot";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/server/auth";
 import { can } from "@/lib/permissions";
@@ -36,7 +36,7 @@ import { auditTripPrices, commissionOverrides, loadTripHotels } from "@/server/t
 import { resolveCommission } from "@/domain/pricing";
 import { ageOn } from "@/domain/mahram";
 import { RecalcPrices } from "@/components/RecalcPrices";
-import { AccommodationEditor, type HotelOpt } from "@/components/AccommodationFields";
+import { AccommodationEditor, AccommodationShared, type HotelOpt } from "@/components/AccommodationFields";
 import { SmallForm } from "@/components/SmallForm";
 import { TRANSPORT_LABELS, TRIP_STATUS_LABELS } from "@/lib/labels";
 import { db } from "@/server/db";
@@ -180,6 +180,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           {seeNotes && <Link className={"rounded-full border px-3.5 py-1.5 text-sm font-bold " + (sp.notes === "1" ? "border-brand bg-brand text-white" : "border-line bg-white text-brand-dark hover:bg-canvas")} href={`?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.agent ? { agent: sp.agent } : {}), ...(sp.notes === "1" ? {} : { notes: "1" }) })}`}>لديهم ملاحظات</Link>}
         </div>
         <div className="overflow-x-auto md:overflow-visible">
+          <AccommodationShared shared={{ manualHotel: trip.pickHotelManually, heads: familyHeads, hotels: hotelOpts, tables: money ? priceTables : undefined, sarfAmount: trip.sarfAmount, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice, priced: hotelRows.map((r) => ({ id: r.hotelId, name: r.name })), air: trip.transportType === "AIR" }}>
           <table className="rt w-full">
             <thead><tr>
               <th className="th w-10">{bw ? <SelectAllBox /> : <span className="sr-only">تحديد</span>}</th><th className="th w-10 text-center">#</th><th className="th">المعتمر</th><th className="th">المجموعة</th><th className="th">التسكين</th><th className="th">النقل</th>{money && <th className="th">السعر / المتبقي</th>}{money && <th className="th">الخصم</th>}{seeNotes && <th className="th min-w-[10rem]">ملاحظات</th>}<th className="th w-12"><span className="sr-only">إجراءات</span></th>
@@ -234,7 +235,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     </td>
                     <td className="td">
                       {accWrite ? (
-                        <AccommodationEditor manualHotel={trip.pickHotelManually} action={setAccommodation.bind(null, trip.id, b.id)} heads={familyHeads.filter((h) => h.bookingId !== b.id)} hotels={hotelOpts} tables={money ? priceTables : undefined} sarfAmount={trip.sarfAmount} noFoodDiscount={trip.noFoodDiscount} childPrice={trip.childPrice} infantPrice={trip.infantPrice} priced={hotelRows.map((r) => ({ id: r.hotelId, name: r.name }))} air={trip.transportType === "AIR"} summary={accSummary}
+                        <AccommodationEditor bookingId={b.id} action={setAccommodation.bind(null, trip.id, b.id)} summary={accSummary}
                           values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", ageGroup: b.ageGroup, installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), sarf: b.sarfNotEntitled ? "NONE" : b.sarfByPilgrim ? "PILGRIM" : "COMPANY", minor: ageOn(b.pilgrim.birthDate, trip.departDate ?? new Date()) < 18, familyHeadName: grp && grp.kind === "FAMILY" && grp.head !== b.id ? grp.headName ?? undefined : undefined, tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
                       ) : <div className="text-sm">{accSummary}</div>}
                     </td>
@@ -292,6 +293,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
               {shownRows.length === 0 && <tr><td colSpan={9}><EmptyState icon={<Icon name="inbox" size={36} />} text={rows.length === 0 ? "لا يوجد معتمرون في هذه الرحلة بعد — اضغط «إضافة معتمر»" : "لا توجد نتائج بهذا البحث"} /></td></tr>}
             </tbody>
           </table>
+          </AccommodationShared>
         </div>
       </section>
 

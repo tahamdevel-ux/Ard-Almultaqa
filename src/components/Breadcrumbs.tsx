@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** «الرحلات › رحلة X › التسكين»: where the user is. The last item has no link. */
 export function Breadcrumbs({ items }: { items: { label: string; href?: string }[] }) {

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { effectiveMode, transportText } from "@/domain/transport";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { db } from "@/server/db";
 import { requirePage } from "@/server/auth";
 import { can } from "@/lib/permissions";

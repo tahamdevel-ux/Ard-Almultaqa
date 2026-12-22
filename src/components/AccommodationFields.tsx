@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useState, createContext, useContext } from "react";
 import { usePopover } from "@/components/usePopover";
 import { agePriceOf, computePrice } from "@/domain/pricing";
 import type { TripActionState } from "@/app/(app)/trips/actions";
@@ -86,8 +86,16 @@ export function AccommodationFields({ manualHotel, hotels, values, onChange, idP
   );
 }
 
-/** Inline editor for an existing booking (trip page row). */
-export function AccommodationEditor({ manualHotel, action, hotels, values, summary, priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; action: (p: TripActionState, f: FormData) => Promise<TripActionState>; hotels: HotelOpt[]; values: AccValues; summary: React.ReactNode }) {
+/** What every accommodation editor of a trip shares. Sent to the browser ONCE per page: as props of each row it made the page grow with pilgrims × families. */
+type AccShared = { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; hotels: HotelOpt[] };
+const AccSharedContext = createContext<AccShared>({ hotels: [] });
+export function AccommodationShared({ shared, children }: { shared: AccShared; children: React.ReactNode }) {
+  return <AccSharedContext.Provider value={shared}>{children}</AccSharedContext.Provider>;
+}
+
+/** Inline editor for an existing booking (trip page row). Must be inside <AccommodationShared>. */
+export function AccommodationEditor({ bookingId, action, values, summary }: { bookingId: string; action: (p: TripActionState, f: FormData) => Promise<TripActionState>; values: AccValues; summary: React.ReactNode }) {
+  const { heads, ...shared } = useContext(AccSharedContext);
   const [st, fa, pending] = useActionState(action, {} as TripActionState);
   const pop = usePopover(st.ok ? st : null);
   const [vals, setVals] = useState<AccValues>(values); // controlled: the price line follows what is chosen
@@ -98,7 +106,7 @@ export function AccommodationEditor({ manualHotel, action, hotels, values, summa
       <details ref={pop} className="relative mt-1" onToggle={(e) => setIsOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary className="btn-ghost btn-sm inline-flex cursor-pointer list-none">تعديل التسكين</summary>
         {isOpen && <form action={fa} className="absolute end-0 z-30 mt-1 w-80 max-w-[85vw] space-y-3 rounded-xl border border-line bg-white p-3 shadow-xl">
-          <AccommodationFields manualHotel={manualHotel} hotels={hotels} priced={priced} air={air} tables={tables} sarfAmount={sarfAmount} noFoodDiscount={noFoodDiscount} childPrice={childPrice} infantPrice={infantPrice} heads={heads} values={vals} onChange={setVals} idPrefix={"e" + values.roomType + values.makkahRoomNo + values.madinahRoomNo} />
+          <AccommodationFields {...shared} heads={heads?.filter((h) => h.bookingId !== bookingId)} values={vals} onChange={setVals} idPrefix={"e" + values.roomType + values.makkahRoomNo + values.madinahRoomNo} />
           <div className="flex items-center gap-2">
             <button className="btn btn-sm" disabled={pending}>حفظ التسكين</button>
             {st.error && <p role="alert" className="text-xs font-bold text-red-700">{st.error}</p>}

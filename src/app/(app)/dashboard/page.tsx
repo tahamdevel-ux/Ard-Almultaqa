@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { db } from "@/server/db";
 import { TRIP_ORDER } from "@/server/trips";
 import { requirePage } from "@/server/auth";

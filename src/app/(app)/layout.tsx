@@ -1,11 +1,13 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { currentUser, logout } from "@/server/auth";
 import { can, ROLE_LABELS, type Permission } from "@/lib/permissions";
 import { NavLinks } from "@/components/NavLinks";
 import { MobileNav } from "@/components/MobileNav";
 import { CardTables } from "@/components/CardTables";
 import { RowLinks } from "@/components/RowLinks";
+import { NavProgress } from "@/components/NavProgress";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { Logo } from "@/components/Logo";
 import { Icon, type IconName } from "@/components/icons";
@@ -53,6 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="mx-auto max-w-7xl p-4 pb-24 md:pb-12">{children}</main>
       <CardTables />
       <RowLinks />
+      <Suspense><NavProgress /></Suspense>
       <MobileNav items={NAV.filter((n) => can(user.role, n.perm))} />
     </div>
   );

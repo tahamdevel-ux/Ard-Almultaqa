@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { RowMenu } from "@/components/RowMenu";
 import { archiveTrip, deleteTrip, unarchiveTrip } from "@/app/(app)/trips/actions";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { requirePage } from "@/server/auth";
 import { can } from "@/lib/permissions";
 import { accountsOverview, paymentsLog } from "@/server/accounts";

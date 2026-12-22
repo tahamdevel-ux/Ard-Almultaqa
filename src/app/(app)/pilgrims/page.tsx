@@ -1,5 +1,5 @@
 import { LiveQueryInput } from "@/components/LiveQueryInput";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { db } from "@/server/db";
 import { requirePage } from "@/server/auth";
 import { can } from "@/lib/permissions";

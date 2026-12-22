@@ -59,3 +59,7 @@ input[dir="ltr"], .ltr { direction: ltr; text-align: left; unicode-bidi: plainte
 
 [data-href] { cursor: pointer; }
 tr[data-href]:hover > td, tr[data-href]:hover > th { background-color: rgb(246 246 242 / 0.8); }
+
+/* NavProgress: the moving part of the bar shown while a page is loading */
+@keyframes nav-progress { from { transform: translateX(100%); } to { transform: translateX(-300%); } }
+.nav-progress { animation: nav-progress 1.1s ease-in-out infinite; }

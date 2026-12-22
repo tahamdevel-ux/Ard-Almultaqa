@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { TripActionState } from "@/app/(app)/trips/actions";
 import { usePopover } from "@/components/usePopover";
 import { MODE_LABELS, TRANSPORT_MODES, type TransportMode } from "@/domain/transport";

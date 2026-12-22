@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { checklistProgress, type ChecklistStep } from "@/domain/checklist";
 
 /** «خطوات تجهيز الرحلة»: what is done, what is missing, and a button for the next thing to do. */

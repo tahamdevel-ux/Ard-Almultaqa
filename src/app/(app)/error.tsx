@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** A page that throws shows this instead of a blank «Application error»: the menu stays, the person can retry or go back. */
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

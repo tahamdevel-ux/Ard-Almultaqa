@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { IMPORT_FIELDS } from "@/import/fields";
 import type { Mapping } from "@/import/engine";
 import type { TripChoice } from "@/components/TripPicker";
