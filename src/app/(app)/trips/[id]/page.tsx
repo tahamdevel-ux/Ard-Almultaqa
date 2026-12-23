@@ -182,7 +182,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           {seeNotes && <Link className={"rounded-full border px-3.5 py-1.5 text-sm font-bold " + (sp.notes === "1" ? "border-brand bg-brand text-white" : "border-line bg-white text-brand-dark hover:bg-canvas")} href={`?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.agent ? { agent: sp.agent } : {}), ...(sp.notes === "1" ? {} : { notes: "1" }) })}`}>لديهم ملاحظات</Link>}
         </div>
         <div className="overflow-x-auto md:overflow-visible">
-          <AccommodationShared shared={{ manualHotel: trip.pickHotelManually, heads: familyHeads, hotels: hotelOpts, tables: money ? priceTables : undefined, sarfAmount: trip.sarfAmount, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice, priced: hotelRows.map((r) => ({ id: r.hotelId, name: r.name })), air: trip.transportType === "AIR" }}>
+          <AccommodationShared shared={{ manualHotel: trip.pickHotelManually, heads: familyHeads, hotels: hotelOpts, tables: money ? priceTables : undefined, sarfAmount: trip.sarfAmount, noSarfAmount: money ? trip.noSarfAmount : null, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice, priced: hotelRows.map((r) => ({ id: r.hotelId, name: r.name })), air: trip.transportType === "AIR" }}>
           <table className="rt w-full">
             <thead><tr>
               <th className="th w-10">{bw ? <SelectAllBox /> : <span className="sr-only">تحديد</span>}</th><th className="th w-10 text-center">#</th><th className="th">المعتمر</th><th className="th">المجموعة</th><th className="th">التسكين</th><th className="th">النقل</th>{money && <th className="th">السعر / المتبقي</th>}{money && <th className="th">الخصم</th>}{seeNotes && <th className="th min-w-[10rem]">ملاحظات</th>}<th className="th w-12"><span className="sr-only">إجراءات</span></th>
@@ -390,7 +390,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
       {money && pw && (
         <section className="card space-y-2">
           <h2 className="font-bold">الطعام والتصريف وعمولة الوكيل</h2>
-          <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ pickHotelManually: trip.pickHotelManually, foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice }}
+          <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ pickHotelManually: trip.pickHotelManually, foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, noSarfAmount: trip.noSarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice }}
             agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} hotels={hotelRows.map((r) => ({ hotelId: r.hotelId, name: r.name, exempt: r.noFoodExempt }))} />
         </section>
       )}

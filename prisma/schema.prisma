@@ -237,6 +237,7 @@ model Trip {
   infantPrice   Decimal?      @db.Decimal(14, 2) // optional: the PRICE (USD) of an infant (رضيع) of this trip
   noFoodDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of a pilgrim WITHOUT food (empty = no discount)
   sarfAmount    Decimal?      @db.Decimal(14, 2) // air trips: تصريف amount in USD, added to the due of a pilgrim who chose تصريف المعتمر
+  noSarfAmount  Decimal?      @db.Decimal(14, 2) // air trips: USD added to the price of a pilgrim marked «لا يستحق التصريف» (empty = nothing is added)
   agentCommission Decimal?    @db.Decimal(14, 2) // fixed agent commission per non-cancelled pilgrim, USD (empty = غير محدد)
   tripHotels    TripHotel[]
   agentCommissions TripAgentCommission[]
@@ -331,8 +332,8 @@ model Booking {
   installmentMonths Int? // with installments: the plan, 11 or 15 months
   withFood    Boolean   @default(true)
   sarfByPilgrim Boolean @default(false) // air: تصريف المعتمر (amount added to the due) instead of تصريف الشركة
-  sarfNotEntitled Boolean @default(false) // air: under 18 and «لا يستحق التصريف» (no exchange amount; never together with sarfByPilgrim)
-  sarfAmount  Decimal   @default(0) @db.Decimal(14, 2) // the تصريف amount included in priceAmount
+  sarfNotEntitled Boolean @default(false) // air: under 18 and «لا يستحق التصريف» (adds the trip's noSarfAmount; never together with sarfByPilgrim)
+  sarfAmount  Decimal   @default(0) @db.Decimal(14, 2) // the amount included in priceAmount for تصريف المعتمر or for «لا يستحق التصريف»
   transport   TransportMode?
   priceManual Boolean   @default(false) // price typed by hand: never recomputed from the hotel table
   tripRole    TripRole? // متعهد / سايق / مساعد سايق: at most one of each per bus; طفل: a label only, any number

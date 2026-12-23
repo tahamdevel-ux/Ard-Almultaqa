@@ -43,7 +43,7 @@ export function HotelPricesForm({ action, rows, candidates }: { action: Act; row
   );
 }
 
-export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { hotels?: { hotelId: string; name: string; exempt?: boolean }[]; action: Act; air: boolean; values: { pickHotelManually?: boolean; foodDefault: boolean; sarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
+export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { hotels?: { hotelId: string; name: string; exempt?: boolean }[]; action: Act; air: boolean; values: { pickHotelManually?: boolean; foodDefault: boolean; sarfAmount: number | null; noSarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
   const [st, fa, pending] = useActionState(action, {} as TripActionState);
   return (
     <form action={fa} className="space-y-2">
@@ -68,6 +68,7 @@ export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { h
         <div><label className="label" htmlFor="infantPrice">سعر الرضيع (دولار) — اختياري</label>
           <input id="infantPrice" name="infantPrice" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.infantPrice ?? ""} placeholder="سعر الغرفة" title="سعر المعتمر الذي فئته «رضيع» بدل سعر الغرفة في الفندق. اتركه فارغاً ليأخذ سعر الغرفة." /></div>
         {air && <div><label className="label" htmlFor="sarfAmount">مبلغ التصريف (دولار)</label><input id="sarfAmount" name="sarfAmount" type="number" min={0} step="0.01" className="input w-32" dir="ltr" defaultValue={values.sarfAmount ?? ""} /></div>}
+        {air && <div><label className="label" htmlFor="noSarfAmount">المبلغ المضاف لمن لا يستحق التصريف (دولار) — اختياري</label><input id="noSarfAmount" name="noSarfAmount" type="number" min={0} step="0.01" className="input w-40" dir="ltr" defaultValue={values.noSarfAmount ?? ""} placeholder="لا يُضاف شيء" title="يُضاف إلى سعر كل معتمر اختير له «لا يستحق التصريف» (أقل من 18 سنة). اتركه فارغاً إذا لا يُضاف شيء." /></div>}
         <div><label className="label" htmlFor="agentCommission">عمولة الوكيل الثابتة لكل معتمر (دولار)</label><input id="agentCommission" name="agentCommission" type="number" min={0} step="0.01" className="input w-36" dir="ltr" defaultValue={values.agentCommission ?? ""} placeholder="غير محدد" /></div>
       </div>
       {agents.length > 0 && (

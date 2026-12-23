@@ -29,6 +29,7 @@ function typedClient() {
       trip: {
         sarfAmount: { needs: { sarfAmount: true }, compute: (r) => numOrNull(r.sarfAmount) },
         agentCommission: { needs: { agentCommission: true }, compute: (r) => numOrNull(r.agentCommission) },
+        noSarfAmount: { needs: { noSarfAmount: true }, compute: (r) => numOrNull(r.noSarfAmount) },
         noFoodDiscount: { needs: { noFoodDiscount: true }, compute: (r) => numOrNull(r.noFoodDiscount) },
         childPrice: { needs: { childPrice: true }, compute: (r) => numOrNull(r.childPrice) },
         infantPrice: { needs: { infantPrice: true }, compute: (r) => numOrNull(r.infantPrice) },

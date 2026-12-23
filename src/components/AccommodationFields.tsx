@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState, createContext, useContext } from "react";
 import { usePopover } from "@/components/usePopover";
-import { agePriceOf, computePrice } from "@/domain/pricing";
+import { agePriceOf, computePrice, sarfLabel } from "@/domain/pricing";
 import type { TripActionState } from "@/app/(app)/trips/actions";
 
 export type HotelOpt = { id: string; name: string; city: "MAKKAH" | "MADINAH" };
@@ -12,19 +12,19 @@ export type PriceTables = Record<string, { prices: Record<string, number>; noHou
 const TYPES = [["", "—"], ["SINGLE", "سنكل"], ["DOUBLE", "ثنائية"], ["TRIPLE", "ثلاثية"], ["QUAD", "رباعية"], ["QUINT", "خماسية"], ["SEXT", "سداسية"], ["SEPT", "سباعية"]];
 
 /** Hotel per city, room type and room numbers for one pilgrim. Names match accommodationFromForm(). */
-export function AccommodationFields({ manualHotel, hotels, values, onChange, idPrefix = "acc", nameSuffix = "", priced, air, tables, sarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; hotels: HotelOpt[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; values: AccValues; onChange?: (v: AccValues) => void; idPrefix?: string; nameSuffix?: string }) {
+export function AccommodationFields({ manualHotel, hotels, values, onChange, idPrefix = "acc", nameSuffix = "", priced, air, tables, sarfAmount, noSarfAmount, noFoodDiscount, childPrice, infantPrice, heads }: { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; hotels: HotelOpt[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noSarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; values: AccValues; onChange?: (v: AccValues) => void; idPrefix?: string; nameSuffix?: string }) {
   const set = (k: keyof AccValues) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => onChange?.({ ...values, [k]: e.target.value });
   const preview = (() => {
     if (!tables || !Object.keys(tables).length) return null;
     const tb = tables[values.makkahHotelId] ?? (!manualHotel && priced && priced.length === 1 ? tables[priced[0].id] : undefined);
     if (!tb) return { text: "اختر فندق مكة لعرض السعر", ok: false };
-    const r = computePrice({ table: { prices: tb.prices, noHousingPrice: tb.noHousing }, roomType: (values.roomType || null) as never, noHousing: values.housing === "NO", sarfByPilgrim: values.sarf === "PILGRIM", sarfAmount: sarfAmount ?? null, withFood: values.food !== "0", noFoodDiscount: tb.noFoodExempt ? null : noFoodDiscount ?? null, ageGroup: (values.ageGroup as never) || "ADULT", childPrice: childPrice ?? null, infantPrice: infantPrice ?? null, installments: values.installments === "1", customDiscount: values.discount ?? 0 });
+    const r = computePrice({ table: { prices: tb.prices, noHousingPrice: tb.noHousing }, roomType: (values.roomType || null) as never, noHousing: values.housing === "NO", sarfByPilgrim: values.sarf === "PILGRIM", sarfAmount: sarfAmount ?? null, sarfNotEntitled: values.sarf === "NONE", noSarfAmount: noSarfAmount ?? null, withFood: values.food !== "0", noFoodDiscount: tb.noFoodExempt ? null : noFoodDiscount ?? null, ageGroup: (values.ageGroup as never) || "ADULT", childPrice: childPrice ?? null, infantPrice: infantPrice ?? null, installments: values.installments === "1", customDiscount: values.discount ?? 0 });
     if (!r.ok) return { text: r.error, ok: false };
     if (values.installments === "1") return { text: "أقساط: حسابه صفر (لا يُطلب منه مبلغ)", ok: true };
     const agePrice = agePriceOf((values.ageGroup as never) || "ADULT", { childPrice, infantPrice });
     const base = Math.round((r.amount - r.sarf + r.foodDiscount + (values.discount ?? 0)) * 100) / 100;
     const what = agePrice != null ? `${values.ageGroup === "INFANT" ? "سعر الرضيع" : "سعر الطفل"}` : values.housing === "NO" ? "بدون سكن" : TYPES.find(([k]) => k === values.roomType)?.[1];
-    return { text: `السعر حسب الجدول: ${what} $${base}${r.sarf ? ` + تصريف $${r.sarf}` : ""}${r.foodDiscount ? ` − خصم بدون طعام $${r.foodDiscount}` : ""}${values.discount ? ` − خصم $${values.discount}` : ""} = $${r.amount}`, ok: true };
+    return { text: `السعر حسب الجدول: ${what} $${base}${r.sarf ? ` + ${sarfLabel(values.sarf === "NONE")} $${r.sarf}` : ""}${r.foodDiscount ? ` − خصم بدون طعام $${r.foodDiscount}` : ""}${values.discount ? ` − خصم $${values.discount}` : ""} = $${r.amount}`, ok: true };
   })();
   const mk = priced && priced.length ? priced : hotels.filter((h) => h.city === "MAKKAH");
   const pick = (k: keyof AccValues, def: string) => (onChange ? { value: (values[k] as string | undefined) ?? def, onChange: set(k) } : { defaultValue: (values[k] as string | undefined) ?? def });
@@ -64,7 +64,7 @@ export function AccommodationFields({ manualHotel, hotels, values, onChange, idP
       {air && <div><label className="label" htmlFor={`${idPrefix}-sarf`}>التصريف</label>
         <select id={`${idPrefix}-sarf`} name={"sarf" + nameSuffix} className="input" {...pick("sarf", "COMPANY")}>
           <option value="COMPANY">تصريف الشركة</option><option value="PILGRIM">تصريف المعتمر (يُضاف إلى السعر)</option>
-          {(values.minor || values.sarf === "NONE") && <option value="NONE">لا يستحق التصريف (أقل من 18 سنة)</option>}
+          {(values.minor || values.sarf === "NONE") && <option value="NONE">لا يستحق التصريف (أقل من 18 سنة){noSarfAmount ? ` — يُضاف $${noSarfAmount}` : ""}</option>}
         </select></div>}
       {heads && <div><label className="label" htmlFor={`${idPrefix}-headOf`}>الأسرة (نقل من أسرة إلى أخرى)</label>
         <select id={`${idPrefix}-headOf`} name={"headOf" + nameSuffix} className="input" {...(onChange ? { value: values.headOf ?? "", onChange: set("headOf") } : { defaultValue: values.headOf ?? "" })}>
@@ -87,7 +87,7 @@ export function AccommodationFields({ manualHotel, hotels, values, onChange, idP
 }
 
 /** What every accommodation editor of a trip shares. Sent to the browser ONCE per page: as props of each row it made the page grow with pilgrims × families. */
-type AccShared = { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; hotels: HotelOpt[] };
+type AccShared = { manualHotel?: boolean; heads?: { bookingId: string; name: string }[]; priced?: PricedHotel[]; air?: boolean; tables?: PriceTables; sarfAmount?: number | null; noSarfAmount?: number | null; noFoodDiscount?: number | null; childPrice?: number | null; infantPrice?: number | null; hotels: HotelOpt[] };
 const AccSharedContext = createContext<AccShared>({ hotels: [] });
 export function AccommodationShared({ shared, children }: { shared: AccShared; children: React.ReactNode }) {
   return <AccSharedContext.Provider value={shared}>{children}</AccSharedContext.Provider>;

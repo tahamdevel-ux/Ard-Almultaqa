@@ -4,6 +4,8 @@ import { applyAccommodation } from "./accommodation";
 import { addPilgrimToTrips } from "./bookings";
 import { applyFamilyChoice } from "./families";
 import { addPayment } from "./payments";
+import { setPilgrimDiscount } from "./discounts";
+import { auditTripPrices, recalcTripPrices } from "./tripHotels";
 
 const user = { id: "u1", username: "a", name: "مدير", role: "ADMIN" as const };
 
@@ -61,6 +63,34 @@ describe("«لا يستحق التصريف» (under 18)", () => {
     expect((await get(kid)).sarfNotEntitled).toBe(false);
     expect((await get(kid)).priceAmount).toBe(550);
     expect((await applyAccommodation(t.id, adult, { sarf: "NONE" } as never)).ok).toBe(false);
+  });
+});
+
+describe("the amount added for «لا يستحق التصريف»", () => {
+  it("is added only to those pilgrims, follows the choice, survives recalculation and discounts, and existing prices wait for a recalculation", async () => {
+    const { h, t, mk } = await setup();
+    const kid = await mk("2015-05-05"), adult = await mk();
+    for (const id of [kid, adult]) await applyAccommodation(t.id, id, { makkahHotelId: h.id, roomType: "DOUBLE" });
+    await applyAccommodation(t.id, kid, { sarf: "NONE" });
+    await db.trip.update({ where: { id: t.id }, data: { noSarfAmount: 30.5 } });
+    expect((await get(kid)).priceAmount).toBe(500);
+    expect((await auditTripPrices(t.id)).differs).toBe(1);
+    await recalcTripPrices(user, t.id);
+    expect(await get(kid)).toMatchObject({ priceAmount: 530.5, sarfAmount: 30.5 });
+    expect((await get(adult)).priceAmount).toBe(500);
+    expect(await auditTripPrices(t.id)).toMatchObject({ differs: 0, groups: [] });
+    await setPilgrimDiscount(user, kid, 10, null);
+    expect((await get(kid)).priceAmount).toBe(520.5);
+    await applyAccommodation(t.id, kid, { food: "1" }); // another edit keeps it
+    expect((await get(kid)).priceAmount).toBe(520.5);
+    await applyAccommodation(t.id, kid, { sarf: "PILGRIM" });
+    expect((await get(kid)).priceAmount).toBe(540);
+    await applyAccommodation(t.id, kid, { sarf: "COMPANY" });
+    expect(await get(kid)).toMatchObject({ priceAmount: 490, sarfAmount: 0 });
+    await applyAccommodation(t.id, kid, { sarf: "NONE" });
+    expect((await get(kid)).priceAmount).toBe(520.5);
+    await applyAccommodation(t.id, kid, { installments: "1" });
+    expect((await get(kid)).priceAmount).toBe(0);
   });
 });
 

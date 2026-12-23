@@ -1,4 +1,4 @@
-import { AGE_LABELS, agePriceOf, discountParts, totalDiscount, tripFor } from "@/domain/pricing";
+import { AGE_LABELS, agePriceOf, discountParts, totalDiscount, tripFor, sarfLabel } from "@/domain/pricing";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
@@ -77,7 +77,7 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
         const expected = b.installments ? 0 : agePrice != null ? Math.max(0, Math.round((agePrice + b.sarfAmount - foodCut) * 100) / 100) : table == null ? null : Math.max(0, Math.round((table + b.sarfAmount - foodCut) * 100) / 100);
         return (
           <p className={"text-xs " + (b.priceManual || (expected != null && expected !== b.priceAmount) ? "alert-warn" : "text-brand-mid")}>
-            {b.installments ? "أقساط: حسابه صفر." : agePrice != null ? `${b.ageGroup === "INFANT" ? "سعر الرضيع" : "سعر الطفل"} في الرحلة ${formatMoney(agePrice, "USD")}${b.sarfAmount ? ` + تصريف ${formatMoney(b.sarfAmount, "USD")}` : ""}${parts.map((p) => ` − خصم ${p.reason} ${formatMoney(p.amount, "USD")}`).join("")} = ${formatMoney(expected!, "USD")}` : th && table != null ? `جدول الفندق: ${th.hotel.localName ?? th.hotel.officialName} — ${b.noHousing ? "بدون سكن" : ROOM_TYPE_LABELS[b.roomType as keyof typeof ROOM_TYPE_LABELS]} ${formatMoney(table, "USD")}${b.sarfAmount ? ` + تصريف ${formatMoney(b.sarfAmount, "USD")}` : ""}${parts.map((p) => ` − خصم ${p.reason} ${formatMoney(p.amount, "USD")}`).join("")} = ${formatMoney(expected!, "USD")}` : "لا يوجد سعر في جدول فنادق الرحلة لهذا الحجز."}
+            {b.installments ? "أقساط: حسابه صفر." : agePrice != null ? `${b.ageGroup === "INFANT" ? "سعر الرضيع" : "سعر الطفل"} في الرحلة ${formatMoney(agePrice, "USD")}${b.sarfAmount ? ` + ${sarfLabel(b.sarfNotEntitled)} ${formatMoney(b.sarfAmount, "USD")}` : ""}${parts.map((p) => ` − خصم ${p.reason} ${formatMoney(p.amount, "USD")}`).join("")} = ${formatMoney(expected!, "USD")}` : th && table != null ? `جدول الفندق: ${th.hotel.localName ?? th.hotel.officialName} — ${b.noHousing ? "بدون سكن" : ROOM_TYPE_LABELS[b.roomType as keyof typeof ROOM_TYPE_LABELS]} ${formatMoney(table, "USD")}${b.sarfAmount ? ` + ${sarfLabel(b.sarfNotEntitled)} ${formatMoney(b.sarfAmount, "USD")}` : ""}${parts.map((p) => ` − خصم ${p.reason} ${formatMoney(p.amount, "USD")}`).join("")} = ${formatMoney(expected!, "USD")}` : "لا يوجد سعر في جدول فنادق الرحلة لهذا الحجز."}
             {b.priceManual ? " — السعر الحالي مكتوب يدوياً ولا يتغير مع الجدول." : expected != null && expected !== b.priceAmount ? " — السعر الحالي يختلف عن الجدول." : ""}
           </p>
         );

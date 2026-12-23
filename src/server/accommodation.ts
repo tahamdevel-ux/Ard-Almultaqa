@@ -133,6 +133,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       const noHousing = a.housing !== undefined ? a.housing === "NO" : b.noHousing;
       const roomType = (a.roomType ?? b.roomType ?? null) as RoomKind | null;
       const sarfByPilgrim = a.sarf !== undefined ? a.sarf === "PILGRIM" : b.sarfByPilgrim;
+      const sarfNotEntitled = a.sarf !== undefined ? a.sarf === "NONE" : b.sarfNotEntitled;
       const installments = a.installments !== undefined || a.installmentMonths !== undefined ? (a.installments !== undefined ? a.installments === "1" : b.installments) : b.installments;
       const ageGroup = (a.ageGroup ?? b.ageGroup) as AgeGroup;
       if (th && noHousing) {
@@ -141,7 +142,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       }
       if (!th && (noHousing || roomType) && !b.priceManual && b.priceAmount == null) throw new RollbackError("اختر فندق مكة — هو الذي يحدد السعر");
       if (th && !b.priceManual && (noHousing || roomType || installments || b.installments)) { // a price typed by hand is never recomputed
-        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments, discount: b.discount, familyDiscount: b.familyDiscount }, tripFor(trip, th)) });
+        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments, sarfNotEntitled, discount: b.discount, familyDiscount: b.familyDiscount }, tripFor(trip, th)) });
         if (!r.ok) throw new RollbackError(r.error);
         if (installments && !b.installments) { // the account becomes zero: refuse when money was already received
           const paid = paidTotal((await tx.payment.findMany({ where: { bookingId } })).map((p) => ({ kind: p.kind, credited: Number(p.credited) })));
