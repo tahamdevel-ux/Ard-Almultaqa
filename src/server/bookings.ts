@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { db, type DbTx } from "./db";
 import { overlapWarning } from "./trips";
 import { autoSeatNewBooking, withTripLock } from "./buses";
+import { syncFamilyDiscounts } from "./discounts";
 import { assignOfficeRooms } from "@/officeRooms/service";
 import { tripLabel } from "@/lib/tripLabel";
 
@@ -33,6 +34,7 @@ export async function addPilgrimToTrips(client: Client, pilgrimId: string, agent
         ? await tx.booking.update({ where: { id: existing.id }, data: { status: "ACTIVE", deletedAt: null, cancelledAt: null, cancelReason: null } })
         : await tx.booking.create({ data: { pilgrimId, tripId, agentId, withFood: trip.foodDefault } });
       bookingId = booking.id;
+      if (existing) await syncFamilyDiscounts(tx, null, tripId); // back from a cancelled booking: he may still be in a family
       await autoSeatNewBooking(tx, tripId, booking.id); // land trips only
       if (opts.officeRooms !== false && !opts.skipOfficeTrips?.includes(tripId)) await assignOfficeRooms(tx, tripId, [booking.id]); // internal office room, automatic
     });

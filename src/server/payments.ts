@@ -3,8 +3,9 @@ import { db, type DbTx } from "./db";
 import type { SessionUser } from "./auth";
 import { auditChanges } from "./audit";
 import { assignOfficeRooms, freeOfficeBeds } from "@/officeRooms/service";
+import { syncFamilyDiscounts } from "./discounts";
 import { balance, checkPayment, floorCents, isMoney, paidTotal, round2 } from "@/domain/money";
-import { computePrice, type RoomKind, priceAdjust, tripFor, resolveCommission } from "@/domain/pricing";
+import { computePrice, customDiscountParts, type RoomKind, priceAdjust, tripFor, resolveCommission } from "@/domain/pricing";
 import { commissionOverrides } from "./tripHotels";
 
 type Tx = DbTx;
@@ -54,6 +55,7 @@ export async function setBookingPrice(
     if (amount != null && before.status === "ACTIVE" && amount < paid - 0.005) return fail(`السعر أقل من المدفوع (${paid}) — سجّل استرداداً أولاً`);
     const after = await tx.booking.update({ where: { id: bookingId }, data: { roomType: input.roomType, priceAmount: amount, priceCurrency: "USD", priceManual: manual && amount != null, ...(sarf != null ? { sarfAmount: sarf } : {}) } });
     await auditChanges(tx, user, "Booking", bookingId, before, after, BOOKING_PRICE_FIELDS);
+    await syncFamilyDiscounts(tx, user, before.tripId);
     return { ok: true } as Result;
   });
 }
@@ -109,6 +111,7 @@ export async function cancelBooking(
     }
     await tx.booking.update({ where: { id: bookingId }, data: { status: "CANCELLED", cancelReason: reason.trim(), cancelledAt: new Date() } });
     await auditChanges(tx, user, "Booking", bookingId, { status: "ACTIVE" }, { status: "CANCELLED" }, ["status"]);
+    await syncFamilyDiscounts(tx, user, b.tripId); // the family's discount stays whole on those who remain
     await clearAssignments(tx, bookingId);
     await freeOfficeBeds(tx, [bookingId]); // the bed is freed, the room keeps its number
     return { ok: true };
@@ -119,7 +122,7 @@ export async function cancelBooking(
 export async function moveToTrip(user: SessionUser, bookingId: string, targetTripId: string): Promise<Result> {
   return db.$transaction(async (tx) => {
     await lockBooking(tx, bookingId); // a payment recorded while we move must wait, otherwise it would stay on the old (MOVED) booking
-    const old = await tx.booking.findUnique({ where: { id: bookingId } });
+    const old = await tx.booking.findUnique({ where: { id: bookingId }, include: { groups: { include: { group: true } } } });
     if (!old || old.status !== "ACTIVE") return fail("الحجز غير فعّال");
     if (old.tripId === targetTripId) return fail("الرحلة نفسها");
     if (await isArchivedTrip(tx, old.tripId)) return fail(ARCHIVED_MSG);
@@ -128,12 +131,17 @@ export async function moveToTrip(user: SessionUser, bookingId: string, targetTri
     if (target.archivedAt) return fail("الرحلة الهدف مؤرشفة: لا تقبل معتمرين جدداً");
     const existing = await tx.booking.findUnique({ where: { pilgrimId_tripId: { pilgrimId: old.pilgrimId, tripId: targetTripId } } });
     if (existing?.status === "ACTIVE") return fail("المعتمر محجوز مسبقاً في الرحلة الهدف");
-    const data = { agentId: old.agentId, roomType: old.roomType, priceAmount: old.priceAmount, priceCurrency: old.priceCurrency, movedFromId: old.id };
+    // the price moves with him, so the discounts inside it do too: his share of the family's becomes his own and leaves the family's total
+    const fam = old.groups.find((g) => g.group.kind === "FAMILY")?.group;
+    const disc = { discount: round2(old.discount + old.familyDiscount), familyDiscount: 0, discountReason: [old.discount > 0 ? old.discountReason : null, old.familyDiscount > 0 ? `خصم العائلة${fam?.discountReason ? ` (${fam.discountReason})` : ""}` : null].filter(Boolean).join(" + ") || null };
+    const data = { ...disc, agentId: old.agentId, roomType: old.roomType, priceAmount: old.priceAmount, priceCurrency: old.priceCurrency, movedFromId: old.id };
     const nb = existing
       ? await tx.booking.update({ where: { id: existing.id }, data: { ...data, status: "ACTIVE", deletedAt: null, cancelReason: null, cancelledAt: null } })
       : await tx.booking.create({ data: { pilgrimId: old.pilgrimId, tripId: targetTripId, ...data } });
     await tx.payment.updateMany({ where: { bookingId: old.id }, data: { bookingId: nb.id } });
     await tx.booking.update({ where: { id: old.id }, data: { status: "MOVED" } });
+    if (fam && old.familyDiscount > 0) await tx.familyGroup.update({ where: { id: fam.id }, data: { discount: Math.max(0, round2(fam.discount - old.familyDiscount)) } });
+    await syncFamilyDiscounts(tx, user, old.tripId);
     await clearAssignments(tx, old.id);
     await freeOfficeBeds(tx, [old.id]);
     await assignOfficeRooms(tx, targetTripId, [nb.id]); // assigned in the new trip
@@ -142,7 +150,7 @@ export async function moveToTrip(user: SessionUser, bookingId: string, targetTri
   });
 }
 
-export interface FamilyMember { bookingId: string; pilgrimName: string; isHead: boolean; price: number | null; currency: Currency; paid: number; balance: number | null; roomType: string | null; receipts: { id: string; receiptNo: number; kind: PaymentKind; batchId: string | null; amount: number; currency: Currency; paidAt: Date }[] }
+export interface FamilyMember { bookingId: string; pilgrimName: string; isHead: boolean; price: number | null; currency: Currency; paid: number; balance: number | null; roomType: string | null; discounts: { reason: string; amount: number }[]; receipts: { id: string; receiptNo: number; kind: PaymentKind; batchId: string | null; amount: number; currency: Currency; paidAt: Date }[] }
 
 /** Everyone in a FAMILY group (active bookings): each keeps his own booking and price; the family account is their sum. */
 export async function familyAccount(groupId: string) {
@@ -157,7 +165,7 @@ export async function familyAccount(groupId: string) {
       const b = m.booking;
       const pays = b.payments.map((x) => ({ kind: x.kind, credited: Number(x.credited) }));
       const p = b.pilgrim;
-      return { bookingId: b.id, pilgrimName: [p.firstName, p.fatherName, p.grandfatherName, p.familyName].filter(Boolean).join(" "), isHead: m.isHead, price: b.priceAmount, currency: b.priceCurrency, paid: paidTotal(pays), balance: balance(b.priceAmount, pays), roomType: b.roomType,
+      return { bookingId: b.id, pilgrimName: [p.firstName, p.fatherName, p.grandfatherName, p.familyName].filter(Boolean).join(" "), isHead: m.isHead, price: b.priceAmount, currency: b.priceCurrency, paid: paidTotal(pays), balance: balance(b.priceAmount, pays), roomType: b.roomType, discounts: customDiscountParts({ ...b, groups: [{ group: g }] }),
         receipts: [...b.payments].sort((x, y) => x.receiptNo - y.receiptNo).map((x) => ({ id: x.id, receiptNo: x.receiptNo, kind: x.kind, batchId: x.batchId, amount: Number(x.amount), currency: x.currency, paidAt: x.paidAt })) };
     })
     .sort((a, b) => Number(b.isHead) - Number(a.isHead));

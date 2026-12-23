@@ -11,6 +11,7 @@ import { formatDate } from "@/domain/dates";
 import { tripLabel } from "@/lib/tripLabel";
 import { formatMoney } from "@/domain/money";
 import { ROOM_TYPE_LABELS } from "@/domain/rooming";
+import { DiscountFields } from "@/components/DiscountEditor";
 import { MoneyForm } from "@/components/MoneyForm";
 import { DateInput } from "@/components/DateInput";
 import { PaymentSourceFields } from "@/components/PaymentSourceFields";
@@ -58,12 +59,13 @@ export default async function FamilyPage({ params }: { params: Promise<{ groupId
       </div>
       <section className="card overflow-x-auto p-0">
         <table className="w-full">
-          <thead><tr>{["الاسم", "الغرفة", "السعر", "المدفوع", "المتبقي", "الوصولات", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+          <thead><tr>{["الاسم", "الغرفة", "الخصم", "السعر", "المدفوع", "المتبقي", "الوصولات", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>
             {fam.members.map((m) => (
               <tr key={m.bookingId} data-href={`/bookings/${m.bookingId}`}>
                 <td className="td font-bold">{m.pilgrimName}{m.isHead && <span className="chip chip-ok ms-2">رب الأسرة</span>}</td>
                 <td className="td">{m.roomType ? ROOM_TYPE_LABELS[m.roomType as keyof typeof ROOM_TYPE_LABELS] : "—"}</td>
+                <td className="td text-sm">{m.discounts.length ? m.discounts.map((d, i) => <div key={i}><b className="text-emerald-800">{formatMoney(d.amount, "USD")}</b> <span className="text-xs text-brand-mid">{d.reason}</span></div>) : <span className="text-brand-mid">—</span>}</td>
                 <td className="td">{m.price == null ? <span className="chip chip-warn">بلا سعر</span> : formatMoney(m.price, m.currency)}</td>
                 <td className="td">{formatMoney(m.paid, m.currency)}</td>
                 <td className="td">{m.balance == null ? "—" : formatMoney(m.balance, m.currency)}</td>
@@ -104,6 +106,12 @@ export default async function FamilyPage({ params }: { params: Promise<{ groupId
             <div><label className="label">ملاحظة</label><input name="note" className="input w-40" /></div>
           </MoneyForm>
           <p className="text-xs text-brand-mid">يُوزَّع المبلغ على أفراد الأسرة بدءاً برب الأسرة، كل فرد حتى ما يتبقى عليه، ويحصل كل فرد على وصله الخاص فيبقى حسابه صحيحاً.</p>
+        </section>
+      )}
+      {can(user.role, "prices.write") && !trip.archivedAt && (
+        <section className="card max-w-sm space-y-2">
+          <h2 className="font-bold">خصم العائلة</h2>
+          <DiscountFields family={{ groupId, amount: fam.group.discount, reason: fam.group.discountReason, count: fam.members.length }} />
         </section>
       )}
     </div>

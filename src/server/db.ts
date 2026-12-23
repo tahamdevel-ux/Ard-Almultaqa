@@ -36,7 +36,10 @@ function typedClient() {
       booking: {
         priceAmount: { needs: { priceAmount: true }, compute: (r) => numOrNull(r.priceAmount) },
         sarfAmount: { needs: { sarfAmount: true }, compute: (r) => num(r.sarfAmount) },
+        discount: { needs: { discount: true }, compute: (r) => num(r.discount) },
+        familyDiscount: { needs: { familyDiscount: true }, compute: (r) => num(r.familyDiscount) },
       },
+      familyGroup: { discount: { needs: { discount: true }, compute: (r) => num(r.discount) } },
       tripHotel: { noHousingPrice: { needs: { noHousingPrice: true }, compute: (r) => numOrNull(r.noHousingPrice) } },
       tripHotelPrice: { amount: { needs: { amount: true }, compute: (r) => num(r.amount) } },
       tripAgentCommission: { amount: { needs: { amount: true }, compute: (r) => num(r.amount) } },

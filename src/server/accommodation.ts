@@ -9,6 +9,7 @@ import { checkNoHousing } from "./tripHotels";
 import { canPlace, ROOM_BEDS, type Occupant } from "@/domain/rooming";
 import { ageOn } from "@/domain/mahram";
 import { moveToFamily } from "./families";
+import { syncFamilyDiscounts } from "./discounts";
 import { paidTotal } from "@/domain/money";
 
 type Tx = DbTx;
@@ -140,7 +141,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
       }
       if (!th && (noHousing || roomType) && !b.priceManual && b.priceAmount == null) throw new RollbackError("اختر فندق مكة — هو الذي يحدد السعر");
       if (th && !b.priceManual && (noHousing || roomType || installments || b.installments)) { // a price typed by hand is never recomputed
-        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments }, tripFor(trip, th)) });
+        const r = computePrice({ table: { prices: Object.fromEntries(th.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: th.noHousingPrice }, roomType, noHousing, sarfByPilgrim, sarfAmount: trip.sarfAmount, ...priceAdjust({ withFood: a.food !== undefined ? a.food !== "0" : b.withFood, ageGroup, installments, discount: b.discount, familyDiscount: b.familyDiscount }, tripFor(trip, th)) });
         if (!r.ok) throw new RollbackError(r.error);
         if (installments && !b.installments) { // the account becomes zero: refuse when money was already received
           const paid = paidTotal((await tx.payment.findMany({ where: { bookingId } })).map((p) => ({ kind: p.kind, credited: Number(p.credited) })));
@@ -159,6 +160,7 @@ export async function applyAccommodation(tripId: string, bookingId: string, a: A
     // a new Makkah hotel: an automatically placed pilgrim leaves his old room (it belongs to the old hotel) and is placed again below
     if (typeof data.tripHotelId === "string" && data.tripHotelId !== b.tripHotelId) await tx.officeRoomMember.deleteMany({ where: { bookingId, assignedBy: "AUTO", officeRoom: { locked: false } } });
     await tx.booking.update({ where: { id: bookingId }, data });
+    await syncFamilyDiscounts(tx, null, tripId); // his family or his price may have changed
     for (const [city, hotelId, no] of [["MAKKAH", mk, a.makkahRoomNo ?? ""], ["MADINAH", md, a.madinahRoomNo ?? ""]] as const) {
       const err = await placeInRoom(tx, tripId, bookingId, city, hotelId, a.roomType ?? b.roomType ?? null, no);
       if (err) throw new RollbackError(err);

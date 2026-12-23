@@ -1,6 +1,7 @@
 "use server";
+import { syncFamilyDiscounts } from "@/server/discounts";
 import { linkBookings, unlinkBookings } from "@/server/links";
-import { isMoney } from "@/domain/money";
+import { isMoney, round2 } from "@/domain/money";
 import { revalidatePath } from "next/cache";
 import { db } from "@/server/db";
 import { AuthError, requirePermission, type SessionUser } from "@/server/auth";
@@ -87,11 +88,12 @@ export async function addCar(tripId: string, _p: TripActionState, f: FormData): 
 }
 
 export async function removeBooking(tripId: string, bookingId: string) {
-  await requirePermission("bookings.write");
+  const u = await requirePermission("bookings.write");
   if (await db.payment.count({ where: { bookingId } })) return; // has money: cancel from the account page (reason + refund)
   await db.booking.update({ where: { id: bookingId }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: "إزالة من الرحلة" } });
   await db.seatAssignment.deleteMany({ where: { bookingId } });
   await freeOfficeBeds(db, [bookingId]);
+  await db.$transaction((tx) => syncFamilyDiscounts(tx, u, tripId));
   touch(tripId);
 }
 
@@ -142,7 +144,7 @@ export async function saveTransport(tripId: string, bookingId: string, _p: TripA
 }
 
 export async function createCompanionGroup(tripId: string, f: FormData) {
-  await requirePermission("bookings.write");
+  const u = await requirePermission("bookings.write");
   const ids = f.getAll("bookingIds").map(String);
   const kind = s(f, "kind") === "FAMILY" ? "FAMILY" : "COMPANIONS";
   const max = await getSetting("maxCompanionGroup");
@@ -151,10 +153,15 @@ export async function createCompanionGroup(tripId: string, f: FormData) {
   if (bookings.length !== ids.length) return;
   // every family has a head: the chosen one, else the first selected
   const head = ids.includes(s(f, "headBookingId")) ? s(f, "headBookingId") : ids[0];
-  const g = await db.familyGroup.create({ data: { kind, label: s(f, "label") || null } });
-  await db.bookingGroupMember.deleteMany({ where: { bookingId: { in: ids } } });
-  await db.bookingGroupMember.createMany({ data: ids.map((bookingId) => ({ bookingId, groupId: g.id, isHead: kind === "FAMILY" && bookingId === head })) });
-  await db.$transaction((tx) => gatherGroupInOfficeRooms(tx, tripId, g.id)); // the group shares an office room, no number typed
+  await db.$transaction(async (tx) => {
+    // a family grouped again (e.g. with one more member) keeps its discount: taken from every discounted family that is wholly inside the new one
+    const old = kind === "FAMILY" ? (await tx.familyGroup.findMany({ where: { kind: "FAMILY", discount: { gt: 0 }, members: { some: { bookingId: { in: ids } } } }, include: { members: { where: { booking: { status: "ACTIVE", deletedAt: null } } } } })).filter((o) => o.members.every((m) => ids.includes(m.bookingId))) : [];
+    const g = await tx.familyGroup.create({ data: { kind, label: s(f, "label") || null, discount: old.reduce((n, o) => round2(n + o.discount), 0), discountReason: old.map((o) => o.discountReason).filter(Boolean).join(" + ") || null } });
+    await tx.bookingGroupMember.deleteMany({ where: { bookingId: { in: ids } } });
+    await tx.bookingGroupMember.createMany({ data: ids.map((bookingId) => ({ bookingId, groupId: g.id, isHead: kind === "FAMILY" && bookingId === head })) });
+    await syncFamilyDiscounts(tx, u, tripId);
+    await gatherGroupInOfficeRooms(tx, tripId, g.id); // the group shares an office room, no number typed
+  });
   touch(tripId);
   revalidatePath(`/trips/${tripId}/office-rooms`);
 }
@@ -171,8 +178,8 @@ export async function setFamilyHead(tripId: string, groupId: string, bookingId: 
   touch(tripId);
 }
 export async function dissolveGroup(tripId: string, groupId: string) {
-  await requirePermission("bookings.write");
-  await db.familyGroup.delete({ where: { id: groupId } });
+  const u = await requirePermission("bookings.write");
+  await db.$transaction(async (tx) => { await tx.familyGroup.delete({ where: { id: groupId } }); await syncFamilyDiscounts(tx, u, tripId); }); // no family, no family discount
   touch(tripId);
 }
 

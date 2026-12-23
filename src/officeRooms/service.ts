@@ -12,7 +12,7 @@ type DbLike = Tx | typeof db;
 
 const bookingInclude = { pilgrim: { select: { gender: true } }, groups: { include: { group: true } }, seat: { select: { busId: true } }, officeMember: true } satisfies Prisma.BookingInclude;
 // the money columns are not needed here (and the app client returns them as numbers, not Decimals)
-type BookingRow = Omit<Prisma.BookingGetPayload<{ include: typeof bookingInclude }>, "priceAmount" | "sarfAmount">;
+type BookingRow = Omit<Prisma.BookingGetPayload<{ include: typeof bookingInclude }>, "priceAmount" | "sarfAmount" | "discount" | "familyDiscount" | "groups"> & { groups: { groupId: string; isHead: boolean; group: { kind: string } }[] };
 
 export function personOf(b: BookingRow): OfficePerson {
   return {

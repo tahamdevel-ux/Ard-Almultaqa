@@ -25,7 +25,7 @@ export async function loadTripDetail(tripId: string) {
       agent: true,
       officeMember: { include: { officeRoom: true } },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   const minMonths = await getSetting("passportMinMonths");
   const pilgrimIds = bookings.map((b) => b.pilgrimId);

@@ -142,6 +142,8 @@ model FamilyGroup {
   id        String   @id @default(uuid())
   label     String?
   kind      GroupKind @default(FAMILY)
+  discount       Decimal @default(0) @db.Decimal(14, 2) // «خصم العائلة» (USD): the total, split over the members' bookings
+  discountReason String?
   createdAt DateTime @default(now())
   pilgrims  Pilgrim[]
   members   BookingGroupMember[]
@@ -338,6 +340,9 @@ model Booking {
   madinahHotelId String?
   priceAmount Decimal? @db.Decimal(14, 2)
   priceCurrency Currency    @default(USD)
+  discount       Decimal @default(0) @db.Decimal(14, 2) // «خصم» of this pilgrim alone (USD): already taken off priceAmount
+  discountReason String?
+  familyDiscount Decimal @default(0) @db.Decimal(14, 2) // his share of his family's discount: already taken off priceAmount (kept by syncFamilyDiscounts)
   cancelReason String?
   cancelledAt DateTime?
   status      BookingStatus @default(ACTIVE)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePrice, discountParts, noHousingError, resolveCommission, totalDiscount } from "./pricing";
+import { computePrice, customDiscountParts, spreadDiscount, discountParts, noHousingError, resolveCommission, totalDiscount } from "./pricing";
 
 const table = { prices: { DOUBLE: 500, TRIPLE: 450 }, noHousingPrice: 300 };
 describe("computePrice", () => {
@@ -51,10 +51,10 @@ describe("child and infant prices", () => {
 describe("discount parts (the «الخصم» column)", () => {
   const t = { noFoodDiscount: 25, childPrice: 300, infantPrice: 100 };
   it("lists the no-food discount only (a child / infant price is a price, not a discount)", () => {
-    expect(discountParts({ withFood: true, ageGroup: "ADULT" }, t)).toEqual([]);
-    expect(discountParts({ withFood: false, ageGroup: "INFANT" }, t)).toEqual([{ reason: "بدون طعام", amount: 25 }]);
-    expect(discountParts({ withFood: true, ageGroup: "CHILD" }, t)).toEqual([]);
-    expect(totalDiscount({ withFood: false, ageGroup: "CHILD" }, t)).toBe(25);
+    expect(discountParts({ withFood: true, ageGroup: "ADULT", discount: 0, familyDiscount: 0 }, t)).toEqual([]);
+    expect(discountParts({ withFood: false, ageGroup: "INFANT", discount: 0, familyDiscount: 0 }, t)).toEqual([{ reason: "بدون طعام", amount: 25 }]);
+    expect(discountParts({ withFood: true, ageGroup: "CHILD", discount: 0, familyDiscount: 0 }, t)).toEqual([]);
+    expect(totalDiscount({ withFood: false, ageGroup: "CHILD", discount: 0, familyDiscount: 0 }, t)).toBe(25);
   });
 });
 describe("commission / no housing", () => {
@@ -63,5 +63,22 @@ describe("commission / no housing", () => {
     expect(noHousingError({ hasHead: false, headBookingHotelId: null, hotelId: "a" })).not.toBeNull();
     expect(noHousingError({ hasHead: true, headBookingHotelId: "b", hotelId: "a" })).not.toBeNull();
     expect(noHousingError({ hasHead: true, headBookingHotelId: "a", hotelId: "a" })).toBeNull();
+  });
+});
+
+describe("discounts staff give", () => {
+  it("splits a family total equally, to the cent, and moves what one cannot take to the others", () => {
+    expect(spreadDiscount(100, [500, 500, 500])).toEqual([33.34, 33.33, 33.33]);
+    expect(spreadDiscount(100, [500, 10, 500])).toEqual([45, 10, 45]);
+    expect(spreadDiscount(100, [0, 30, 20])).toEqual([0, 30, 20]); // never more than they can take
+    expect(spreadDiscount(0, [500])).toEqual([0]);
+    expect(spreadDiscount(50, [])).toEqual([]);
+  });
+  it("lowers the computed price, never below zero, and is listed with its reason", () => {
+    const i = { table: { prices: { DOUBLE: 500 }, noHousingPrice: null }, roomType: "DOUBLE" as const, noHousing: false, sarfByPilgrim: false, sarfAmount: null };
+    expect(computePrice({ ...i, customDiscount: 70 })).toMatchObject({ amount: 430 });
+    expect(computePrice({ ...i, customDiscount: 700 })).toMatchObject({ amount: 0 });
+    expect(customDiscountParts({ discount: 50, discountReason: "صديق", familyDiscount: 20, groups: [{ group: { kind: "FAMILY", discountReason: null } }] })).toEqual([{ reason: "صديق", amount: 50 }, { reason: "العائلة", amount: 20 }]);
+    expect(customDiscountParts({ discount: 50, familyDiscount: 20, installments: true })).toEqual([]);
   });
 });

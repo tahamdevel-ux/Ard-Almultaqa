@@ -15,6 +15,7 @@ export interface PriceInput {
   ageGroup?: AgeGroup; // default adult
   childPrice?: number | null; // the trip's optional PRICE of a child (طفل): replaces the hotel's room price
   infantPrice?: number | null; // the trip's optional PRICE of an infant (رضيع): replaces the hotel's room price
+  customDiscount?: number; // the pilgrim's own discount + his share of the family's
   installments?: boolean; // pays by installments (أقساط): his account with the office is zero
 }
 export type AgeGroup = "ADULT" | "CHILD" | "INFANT";
@@ -22,8 +23,8 @@ export const AGE_LABELS: Record<AgeGroup, string> = { ADULT: "بالغ", CHILD: 
 
 interface TripDiscounts { noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }
 /** The price inputs that come from the booking and the trip (food, age group, installments, the trip's amounts): spread into computePrice. */
-export function priceAdjust(b: { withFood: boolean; ageGroup: AgeGroup; installments?: boolean }, t: TripDiscounts) {
-  return { withFood: b.withFood, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true };
+export function priceAdjust(b: { withFood: boolean; ageGroup: AgeGroup; installments?: boolean; discount: number; familyDiscount: number }, t: TripDiscounts) {
+  return { withFood: b.withFood, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true, customDiscount: round2(b.discount + b.familyDiscount) };
 }
 /** The trip as far as one hotel is concerned: a hotel exempt from the «بدون طعام» discount gets none (spread the result into priceAdjust / discountParts / totalDiscount). */
 export function tripFor<T extends { noFoodDiscount: number | null }>(t: T, th: { noFoodExempt?: boolean } | null | undefined): T {
@@ -34,11 +35,33 @@ export function agePriceOf(ageGroup: AgeGroup | undefined, t: { childPrice?: num
   const v = ageGroup === "INFANT" ? t.infantPrice : ageGroup === "CHILD" ? t.childPrice : null;
   return v != null && v >= 0 ? round2(v) : null;
 }
-/** What the trip takes off this booking's price, by reason: the «بدون طعام» amount (the child / infant price is a price, not a discount). */
-export function discountParts(b: { withFood: boolean; ageGroup?: AgeGroup }, t: { noFoodDiscount: number | null }): { reason: string; amount: number }[] {
-  return !b.withFood && (t.noFoodDiscount ?? 0) > 0 ? [{ reason: "بدون طعام", amount: round2(t.noFoodDiscount!) }] : [];
+interface OwnDiscounts { discount: number; discountReason?: string | null; familyDiscount: number; installments?: boolean; groups?: { group: { kind: string; discountReason: string | null } }[] }
+/** The discounts staff gave: the pilgrim's own and his share of the family's. They apply to a hand-typed price too; an installment account (zero) has none. */
+export function customDiscountParts(b: OwnDiscounts): { reason: string; amount: number }[] {
+  if (b.installments) return [];
+  const why = b.groups?.find((g) => g.group.kind === "FAMILY")?.group.discountReason;
+  return [
+    ...(b.discount > 0 ? [{ reason: b.discountReason || "خاص بالمعتمر", amount: round2(b.discount) }] : []),
+    ...(b.familyDiscount > 0 ? [{ reason: `العائلة${why ? ` (${why})` : ""}`, amount: round2(b.familyDiscount) }] : []),
+  ];
 }
-export const totalDiscount = (b: { withFood: boolean; ageGroup?: AgeGroup }, t: { noFoodDiscount: number | null }) => round2(discountParts(b, t).reduce((n, p) => n + p.amount, 0));
+/** Splits a family discount equally over its members, none above what he can take (`caps`); what one cannot take goes to the others. Works in cents, so the shares add up exactly. */
+export function spreadDiscount(total: number, caps: number[]): number[] {
+  const cap = caps.map((c) => Math.max(0, Math.round(c * 100))), out = caps.map(() => 0);
+  let left = Math.min(Math.round(total * 100), cap.reduce((a, b) => a + b, 0));
+  // the smallest limits first: what they cannot take is shared equally by the rest; the odd cents go to the first members with room
+  const open = [...cap.keys()].sort((a, b) => cap[a] - cap[b]);
+  while (open.length && cap[open[0]] <= Math.floor(left / open.length)) { const i = open.shift()!; out[i] = cap[i]; left -= cap[i]; }
+  const each = open.length ? Math.floor(left / open.length) : 0;
+  for (const i of open) { out[i] = each; left -= each; }
+  for (let i = 0; left > 0; i = (i + 1) % cap.length) if (out[i] < cap[i]) { out[i]++; left--; }
+  return out.map((c) => c / 100);
+}
+/** Everything taken off this booking's price, by reason: the trip's «بدون طعام» amount and the discounts staff gave (the child / infant price is a price, not a discount). */
+export function discountParts(b: { withFood: boolean; ageGroup?: AgeGroup } & OwnDiscounts, t: { noFoodDiscount: number | null }): { reason: string; amount: number }[] {
+  return [...(!b.withFood && (t.noFoodDiscount ?? 0) > 0 ? [{ reason: "بدون طعام", amount: round2(t.noFoodDiscount!) }] : []), ...customDiscountParts(b)];
+}
+export const totalDiscount = (b: { withFood: boolean; ageGroup?: AgeGroup } & OwnDiscounts, t: { noFoodDiscount: number | null }) => round2(discountParts(b, t).reduce((n, p) => n + p.amount, 0));
 
 export type PriceResult = { ok: true; amount: number; sarf: number; foodDiscount: number; ageDiscount: number } | { ok: false; error: string };
 
@@ -65,7 +88,7 @@ export function computePrice(i: PriceInput): PriceResult {
   }
   const sarf = i.sarfByPilgrim ? Math.max(0, round2(i.sarfAmount ?? 0)) : 0;
   const foodDiscount = i.withFood === false ? Math.max(0, round2(i.noFoodDiscount ?? 0)) : 0;
-  return { ok: true, amount: Math.max(0, round2(base + sarf - foodDiscount)), sarf, foodDiscount, ageDiscount: 0 };
+  return { ok: true, amount: Math.max(0, round2(base + sarf - foodDiscount - (i.customDiscount ?? 0))), sarf, foodDiscount, ageDiscount: 0 };
 }
 
 /** Fixed agent commission per pilgrim: the agent's amount on the trip, else the trip's amount, else 0 (غير محدد). */

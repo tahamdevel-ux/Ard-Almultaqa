@@ -8,6 +8,7 @@ import { parseDate } from "@/domain/dates";
 import { addPilgrimToTrips } from "./bookings";
 import { assignOfficeRooms, gatherFamilyOfBooking } from "@/officeRooms/service";
 import { applyAccommodation, AccommodationError, type Accommodation } from "./accommodation";
+import { syncFamilyDiscounts } from "./discounts";
 import { applyFamilyChoice, type FamilyChoice } from "./families";
 
 const opt = z.string().trim().optional().transform((v) => (v ? v : undefined));
@@ -134,6 +135,7 @@ export async function createPilgrimWithTrips(user: SessionUser, data: PilgrimInp
           if (!r.ok) throw new AccommodationError(r.error); // rolls back the pilgrim and every booking
         }
         if (!(await tx.officeRoomMember.findUnique({ where: { bookingId: booking.id } }))) await assignOfficeRooms(tx, tripId, [booking.id]); // together with his family, automatically
+        if (f) await syncFamilyDiscounts(tx, user, tripId);
         if (f) await gatherFamilyOfBooking(tx, tripId, booking.id); // joined a family: it sits in one room, whatever was placed before
       }
       return { ok: true, id: p.id, bookingIds } as ActionState;

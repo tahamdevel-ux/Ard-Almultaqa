@@ -12,6 +12,7 @@ import { formatDate } from "@/domain/dates";
 import { tripLabel } from "@/lib/tripLabel";
 import { balance, formatMoney, paidTotal } from "@/domain/money";
 import { ROOM_TYPE_LABELS } from "@/domain/rooming";
+import { DiscountFields } from "@/components/DiscountEditor";
 import { MoneyForm } from "@/components/MoneyForm";
 import { cancel, move, recordPayment, savePrice } from "./actions";
 import { DateInput } from "@/components/DateInput";
@@ -37,6 +38,8 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
   const active = b.status === "ACTIVE";
   const agents = await db.agent.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const family = b.groups.find((g) => g.group.kind === "FAMILY");
+
+  const famCount = family ? await db.bookingGroupMember.count({ where: { groupId: family.groupId, booking: { status: "ACTIVE", deletedAt: null } } }) : 0;
 
   const payFields = (kind: "PAYMENT" | "REFUND") => (
     <>
@@ -86,9 +89,16 @@ export default async function BookingPage({ params }: { params: Promise<{ id: st
           <h2 className="font-bold">نوع الغرفة والسعر</h2>
           <MoneyForm action={savePrice.bind(null, b.id)} submit="حفظ">
             <div><label className="label">نوع الغرفة</label><select name="roomType" defaultValue={b.roomType ?? ""} className="input w-32"><option value="">—</option>{Object.entries(ROOM_TYPE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-            <div><label className="label">السعر (فارغ = سعر الرحلة الافتراضي)</label><input name="amount" type="number" min={0} step="0.01" defaultValue={b.priceAmount ?? ""} className="input w-36" dir="ltr" /></div>
+            <div><label className="label">السعر النهائي بعد الخصم (فارغ = سعر الرحلة الافتراضي)</label><input name="amount" type="number" min={0} step="0.01" defaultValue={b.priceAmount ?? ""} className="input w-36" dir="ltr" /></div>
           </MoneyForm>
           <p className="text-xs text-brand-mid">السعر موحّد حسب نوع الغرفة (يُحدَّد من صفحة الرحلة) ويمكن تعديله لحجز معيّن. الأسعار دائماً بالدولار؛ يمكن استلام الدفعة بالدينار بسعر صرف.</p>
+        </section>
+      )}
+
+      {wpr && active && !archived && b.priceAmount != null && !b.installments && (
+        <section className="card max-w-sm space-y-2">
+          <h2 className="font-bold">الخصم</h2>
+          <DiscountFields bookingId={b.id} own={{ amount: b.discount, reason: b.discountReason }} family={family && { groupId: family.groupId, amount: family.group.discount, reason: family.group.discountReason, count: famCount }} />
         </section>
       )}
 

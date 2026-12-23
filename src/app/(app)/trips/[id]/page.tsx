@@ -17,7 +17,7 @@ import { TRIP_ROLE_LABELS } from "@/domain/tripRoles";
 import { busLabel, dateRangeLabel, tripLabel } from "@/lib/tripLabel";
 import { DeleteBusButton } from "@/components/BusTools";
 import { AddPilgrimDialog } from "@/components/AddPilgrimDialog";
-import { computePrice, priceAdjust, discountParts, tripFor, AGE_LABELS } from "@/domain/pricing";
+import { computePrice, priceAdjust, customDiscountParts, discountParts, tripFor, AGE_LABELS } from "@/domain/pricing";
 import { seatsLabel, vacancyLabel } from "@/domain/labels";
 import { TransportCell } from "@/components/TransportCell";
 import { effectiveMode, transportText } from "@/domain/transport";
@@ -36,6 +36,7 @@ import { auditTripPrices, commissionOverrides, loadTripHotels } from "@/server/t
 import { resolveCommission } from "@/domain/pricing";
 import { ageOn } from "@/domain/mahram";
 import { RecalcPrices } from "@/components/RecalcPrices";
+import { DiscountEditor } from "@/components/DiscountEditor";
 import { AccommodationEditor, AccommodationShared, type HotelOpt } from "@/components/AccommodationFields";
 import { SmallForm } from "@/components/SmallForm";
 import { TRANSPORT_LABELS, TRIP_STATUS_LABELS } from "@/lib/labels";
@@ -56,6 +57,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   if (!canSeeTrip(user, trip)) redirect("/forbidden");
   const archived = !!trip.archivedAt; // an archived trip is read-only (prints and exports still work)
   const w = can(user.role, "trips.write") && !archived, bw = can(user.role, "bookings.write") && !archived, sw = can(user.role, "seats.write") && !archived;
+  const canDiscount = can(user.role, "prices.write") && !archived;
   const groups = new Map<string, { kind: string; members: string[]; head?: string; headName?: string }>();
   for (const r of rows) for (const g of r.booking.groups) {
     const e = groups.get(g.groupId) ?? { kind: g.group.kind, members: [] };
@@ -236,7 +238,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     <td className="td">
                       {accWrite ? (
                         <AccommodationEditor bookingId={b.id} action={setAccommodation.bind(null, trip.id, b.id)} summary={accSummary}
-                          values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", ageGroup: b.ageGroup, installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), sarf: b.sarfNotEntitled ? "NONE" : b.sarfByPilgrim ? "PILGRIM" : "COMPANY", minor: ageOn(b.pilgrim.birthDate, trip.departDate ?? new Date()) < 18, familyHeadName: grp && grp.kind === "FAMILY" && grp.head !== b.id ? grp.headName ?? undefined : undefined, tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
+                          values={{ makkahHotelId: b.tripHotelId ? tripHotels.find((h) => h.id === b.tripHotelId)?.hotelId ?? "" : b.makkahHotelId ?? "", madinahHotelId: "", roomType: b.roomType ?? "", makkahRoomNo: "", madinahRoomNo: "", housing: b.noHousing ? "NO" : "", food: b.withFood ? "1" : "0", ageGroup: b.ageGroup, installments: b.installments ? "1" : "0", installmentMonths: String(b.installmentMonths ?? 11), ...(b.discount + b.familyDiscount > 0 ? { discount: b.discount + b.familyDiscount } : {}), sarf: b.sarfNotEntitled ? "NONE" : b.sarfByPilgrim ? "PILGRIM" : "COMPANY", minor: ageOn(b.pilgrim.birthDate, trip.departDate ?? new Date()) < 18, familyHeadName: grp && grp.kind === "FAMILY" && grp.head !== b.id ? grp.headName ?? undefined : undefined, tripRole: b.tripRole ?? "", officeRoom: b.officeMember ? `${b.officeMember.officeRoom.code ?? ""}${b.officeMember.officeRoom.seq}` : "" }} />
                       ) : <div className="text-sm">{accSummary}</div>}
                     </td>
                     <td className="td">
@@ -263,10 +265,12 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                     )}
                     {money && (() => {
                       // «الخصم»: what was taken off this pilgrim's price and why (today: no food; a hand-typed price carries no automatic discount)
-                      const parts = !b.priceManual && b.priceAmount != null ? discountParts(b, tripFor(trip, tripHotels.find((h) => h.id === b.tripHotelId))) : [];
+                      const parts = b.priceAmount == null ? [] : b.priceManual ? customDiscountParts(b) : discountParts(b, tripFor(trip, tripHotels.find((h) => h.id === b.tripHotelId)));
+                      const fam = b.groups.find((g) => g.group.kind === "FAMILY")?.group;
                       return (
                         <td className="td text-sm">
-                          {parts.length ? parts.map((p) => <div key={p.reason}><div className="font-bold text-emerald-800">{formatMoney(p.amount, "USD")}</div><div className="text-xs text-brand-mid">خصم: {p.reason}</div></div>) : <span className="text-brand-mid">—</span>}
+                          {parts.length ? parts.map((p, i) => <div key={i}><div className="font-bold text-emerald-800">{formatMoney(p.amount, "USD")}</div><div className="text-xs text-brand-mid">خصم: {p.reason}</div></div>) : <span className="text-brand-mid">—</span>}
+                          {canDiscount && b.priceAmount != null && !b.installments && <DiscountEditor name={fullNameAr(b.pilgrim)} bookingId={b.id} own={{ amount: b.discount, reason: b.discountReason }} family={fam && { groupId: fam.id, amount: fam.discount, reason: fam.discountReason, count: groups.get(fam.id)?.members.length ?? 1 }} />}
                         </td>
                       );
                     })()}

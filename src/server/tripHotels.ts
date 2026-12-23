@@ -1,3 +1,4 @@
+import { syncFamilyDiscounts } from "./discounts";
 import type { Prisma } from "@prisma/client";
 import { db, type DbTx } from "./db";
 import type { SessionUser } from "./auth";
@@ -56,6 +57,7 @@ export async function saveTripHotels(user: SessionUser, tripId: string, input: T
         const r = await repriceBooking(tx, user, b.id);
         if (r) repriced++;
       }
+      await syncFamilyDiscounts(tx, user, tripId);
     }
     return { ok: true, repriced } as const;
   });
@@ -158,6 +160,7 @@ export async function recalcTripPrices(user: SessionUser, tripId: string) {
       else if (after == null || before == null) out.noTablePrice++;
       else out.unchanged++;
     }
+    await syncFamilyDiscounts(tx, user, tripId);
     return out;
   });
 }
@@ -176,6 +179,7 @@ export async function mergeTripHotels(user: SessionUser, tripId: string, fromId:
     await tx.tripHotel.delete({ where: { id: fromId } });
     const bookings = await tx.booking.findMany({ where: { tripHotelId: intoId, status: "ACTIVE", deletedAt: null }, select: { id: true } });
     for (const b of bookings) await repriceBooking(tx, user, b.id);
+    await syncFamilyDiscounts(tx, user, tripId);
     await tx.auditLog.create({ data: { userId: user.id, userName: user.name, entity: "TripHotels", entityId: tripId, field: "merge", oldValue: from.hotel.localName ?? from.hotel.officialName, newValue: `${into.hotel.localName ?? into.hotel.officialName} (${moved.count} معتمر)` } });
     return { ok: true, moved: moved.count } as const;
   });
