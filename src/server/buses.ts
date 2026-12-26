@@ -1,10 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { db, type DbTx } from "./db";
 import { autoSeat } from "@/domain/seating";
+import type { SessionUser } from "./auth";
+import { auditChanges } from "./audit";
 import { roleConflict, type TripRole } from "@/domain/tripRoles";
 
 type Tx = DbTx;
-const DEFAULT_SEATS = 48;
+export const DEFAULT_SEATS = 48;
+export const MAX_SEATS = 100;
 
 /** Run `fn` inside a transaction holding a per-trip lock, so two people adding pilgrims never double-book a seat. */
 export async function withTripLock<T>(client: Tx | typeof db, tripId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -18,15 +21,15 @@ export async function withTripLock<T>(client: Tx | typeof db, tripId: string, fn
 const numeric = (n: string) => (/^\d+$/.test(n) ? parseInt(n, 10) : 0);
 
 /** Land trips always have at least bus 1. Call inside withTripLock. */
-export async function ensureFirstBus(tx: Tx, tripId: string, seatCount = DEFAULT_SEATS) {
-  const trip = await tx.trip.findUnique({ where: { id: tripId }, select: { transportType: true } });
+export async function ensureFirstBus(tx: Tx, tripId: string, seatCount?: number) {
+  const trip = await tx.trip.findUnique({ where: { id: tripId }, select: { transportType: true, seatsPerBus: true } });
   if (!trip || trip.transportType !== "LAND") return;
-  if ((await tx.bus.count({ where: { tripId } })) === 0) await tx.bus.create({ data: { tripId, number: "1", seatCount } });
+  if ((await tx.bus.count({ where: { tripId } })) === 0) await tx.bus.create({ data: { tripId, number: "1", seatCount: seatCount ?? trip.seatsPerBus ?? DEFAULT_SEATS } });
 }
 
 /**
  * Seats a new booking on the first general (unnamed) bus that has a free seat (lowest free seat).
- * When every general bus is full, the next numbered bus is opened with the same seat count.
+ * When every general bus is full, the next numbered bus is opened with the trip's seats per bus (or, when not set, like the last bus).
  * Named (manual) buses are never filled automatically.
  */
 export async function autoSeatNewBooking(tx: Tx, tripId: string, bookingId: string): Promise<void> {
@@ -52,8 +55,37 @@ export async function seatOnBus(tx: Tx, tripId: string, bookingId: string): Prom
   const usedNos = new Set(buses.map((b) => b.number));
   let nextNo = Math.max(0, ...buses.filter((b) => !b.name).map((b) => numeric(b.number))) + 1;
   while (usedNos.has(String(nextNo))) nextNo++;
-  const bus = await tx.bus.create({ data: { tripId, number: String(nextNo), seatCount: lastGeneral?.seatCount ?? buses[0]?.seatCount ?? DEFAULT_SEATS } });
+  const { seatsPerBus } = await tx.trip.findUniqueOrThrow({ where: { id: tripId }, select: { seatsPerBus: true } });
+  const bus = await tx.bus.create({ data: { tripId, number: String(nextNo), seatCount: seatsPerBus ?? lastGeneral?.seatCount ?? buses[0]?.seatCount ?? DEFAULT_SEATS } });
   await tx.seatAssignment.create({ data: { bookingId, busId: bus.id, seatNo: 1 } });
+}
+
+/**
+ * The trip's seats per bus (null = not set). With applyExisting its general (unnamed) buses get it too; a named bus keeps its own number.
+ * On a smaller number, whoever sits beyond it moves to a free seat of the SAME bus; when they do not fit nothing changes and staff choose who moves.
+ */
+export async function setSeatsPerBus(user: SessionUser, tripId: string, seats: number | null, applyExisting: boolean): Promise<{ ok: true; changed: number; reseated: number } | { ok: false; error: string }> {
+  if (seats != null && (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS)) return { ok: false, error: `عدد المقاعد يجب أن يكون بين 1 و${MAX_SEATS}` };
+  return withTripLock(db, tripId, async (tx) => {
+    const before = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
+    const buses = seats != null && applyExisting
+      ? (await tx.bus.findMany({ where: { tripId, name: null, seatCount: { not: seats } }, include: { seats: { include: { booking: { include: { groups: true, pilgrim: true } } } } } })).sort((a, b) => numeric(a.number) - numeric(b.number)) : [];
+    const full = buses.filter((b) => b.seats.length > seats!);
+    if (full.length) return { ok: false, error: full.map((b) => `باص ${b.number} فيه ${b.seats.length} راكباً — انقل ${b.seats.length - seats!} منهم إلى باص آخر أولاً`).join("، ") } as const;
+    let reseated = 0;
+    for (const bus of buses) {
+      const beyond = bus.seats.filter((x) => x.seatNo != null && x.seatNo > seats!);
+      const occ = new Map(bus.seats.filter((x) => x.seatNo != null && x.seatNo <= seats!).map((x) => [x.seatNo!, x.bookingId]));
+      const plan = autoSeat(seats!, occ, beyond.map((x) => ({ bookingId: x.bookingId, groupId: x.booking.groups[0]?.groupId ?? x.booking.pilgrim.familyGroupId })));
+      for (const [bookingId, seatNo] of plan) await tx.seatAssignment.update({ where: { bookingId }, data: { seatNo } });
+      reseated += plan.size;
+      const after = await tx.bus.update({ where: { id: bus.id }, data: { seatCount: seats! } });
+      await auditChanges(tx, user, "Bus", bus.id, bus, after, ["seatCount"]);
+    }
+    const after = await tx.trip.update({ where: { id: tripId }, data: { seatsPerBus: seats } });
+    await auditChanges(tx, user, "Trip", tripId, before, after, ["seatsPerBus"]);
+    return { ok: true, changed: buses.length, reseated } as const;
+  });
 }
 
 export type MoveResult = { ok: true; moved: number } | { ok: false; error: string };

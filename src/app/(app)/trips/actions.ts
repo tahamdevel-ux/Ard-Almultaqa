@@ -10,7 +10,7 @@ import { checkPhone } from "@/domain/identity";
 import { autoSeat, validateSeat } from "@/domain/seating";
 import { overlapWarning } from "@/server/trips";
 import { addPilgrimToTrips, overlapWarnings } from "@/server/bookings";
-import { busRoleConflict, moveBookingsToBus } from "@/server/buses";
+import { busRoleConflict, DEFAULT_SEATS, MAX_SEATS, moveBookingsToBus, setSeatsPerBus } from "@/server/buses";
 import { freeOfficeBeds, gatherGroupInOfficeRooms } from "@/officeRooms/service";
 import { applyAccommodation, accommodationFromForm, type Accommodation } from "@/server/accommodation";
 import { setTransport } from "@/server/transport";
@@ -41,8 +41,23 @@ export async function addBus(tripId: string, _p: TripActionState, f: FormData): 
     if (ph.error) return { error: ph.error };
     const number = s(f, "number") || next;
     if (existing.some((x) => x.number === number)) return { error: "رقم الباص مستخدم في هذه الرحلة" };
-    await db.bus.create({ data: { tripId, number, name: s(f, "name") || null, driverName: s(f, "driverName") || null, driverPhone: ph.value, company: s(f, "company") || null, seatCount: +s(f, "seatCount") || 48 } });
+    const { seatsPerBus } = await db.trip.findUniqueOrThrow({ where: { id: tripId }, select: { seatsPerBus: true } });
+    const seats = +s(f, "seatCount") || seatsPerBus || DEFAULT_SEATS; // empty = the trip's seats per bus
+    if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS) return { error: `عدد المقاعد يجب أن يكون بين 1 و${MAX_SEATS}` };
+    await db.bus.create({ data: { tripId, number, name: s(f, "name") || null, driverName: s(f, "driverName") || null, driverPhone: ph.value, company: s(f, "company") || null, seatCount: seats } });
     touch(tripId); return { ok: true };
+  });
+}
+
+/** Seats of each bus of this trip (empty = not set). */
+export async function saveSeatsPerBus(tripId: string, _p: TripActionState, f: FormData): Promise<TripActionState> {
+  return guarded("trips.write", async (u) => {
+    if (await isArchived(tripId)) return { error: ARCHIVED_MSG };
+    const raw = s(f, "seatsPerBus");
+    const r = await setSeatsPerBus(u, tripId, raw === "" ? null : Number(raw), s(f, "applyExisting") === "1");
+    if (!r.ok) return { error: r.error };
+    touch(tripId);
+    return { ok: true, warning: `تم الحفظ${r.changed ? ` — تغيّر ${r.changed} باص` : ""}${r.reseated ? `، وانتقل ${r.reseated} معتمر إلى مقعد آخر في نفس الباص` : ""}` };
   });
 }
 
@@ -201,7 +216,7 @@ export async function saveAsProgram(tripId: string) {
   await db.program.create({ data: {
     name: t.name, transportType: t.transportType, nightsMakkah: t.nightsMakkah, nightsMadinah: t.nightsMadinah, firstCity: t.firstCity,
     makkahHotelId: t.makkahHotelId, madinahHotelId: t.madinahHotelId, capacity: t.capacity,
-    busCount: t.buses.length, seatsPerBus: t.buses[0]?.seatCount ?? 48, ...(days != null ? { durationDays: days } : {}),
+    busCount: t.buses.length, seatsPerBus: t.seatsPerBus ?? t.buses[0]?.seatCount ?? DEFAULT_SEATS, ...(days != null ? { durationDays: days } : {}),
   } });
   revalidatePath("/programs");
 }

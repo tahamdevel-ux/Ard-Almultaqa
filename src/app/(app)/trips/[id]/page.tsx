@@ -37,6 +37,7 @@ import { resolveCommission } from "@/domain/pricing";
 import { ageOn } from "@/domain/mahram";
 import { RecalcPrices } from "@/components/RecalcPrices";
 import { DiscountEditor } from "@/components/DiscountEditor";
+import { SeatsPerBusForm } from "@/components/SeatsPerBusForm";
 import { AccommodationEditor, AccommodationShared, type HotelOpt } from "@/components/AccommodationFields";
 import { SmallForm } from "@/components/SmallForm";
 import { TRANSPORT_LABELS, TRIP_STATUS_LABELS } from "@/lib/labels";
@@ -308,6 +309,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         <h2 className="font-bold">وسائل النقل (باص، سيارة، رحلة جوية)</h2>
         <>
           <h3 className="text-sm font-bold text-brand-mid">الباصات</h3>
+            {w && <SeatsPerBusForm tripId={trip.id} value={trip.seatsPerBus} />}
             <ul className="space-y-1 text-sm">
               {trip.buses.map((b) => (
                 <li key={b.id}>
@@ -317,7 +319,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
                 </li>
               ))}
             </ul>
-            {w && <SmallForm action={addBus.bind(null, trip.id)} submit="إضافة باص" fields={[{ name: "name", label: "اسم الباص (اختياري)" }, { name: "number", label: "رقم الباص (تلقائي)" }, { name: "seatCount", label: "عدد المقاعد", ltr: true, type: "number" }, { name: "driverName", label: "السائق" }, { name: "driverPhone", label: "هاتف السائق", ltr: true, type: "tel" }, { name: "company", label: "شركة النقل" }]} />}
+            {w && <SmallForm action={addBus.bind(null, trip.id)} submit="إضافة باص" fields={[{ name: "name", label: "اسم الباص (اختياري)" }, { name: "number", label: "رقم الباص (تلقائي)" }, { name: "seatCount", label: "عدد المقاعد", placeholder: String(trip.seatsPerBus ?? 48), ltr: true, type: "number" }, { name: "driverName", label: "السائق" }, { name: "driverPhone", label: "هاتف السائق", ltr: true, type: "tel" }, { name: "company", label: "شركة النقل" }]} />}
           <h3 className="mt-2 text-sm font-bold text-brand-mid">الرحلات الجوية والسيارات</h3>
             <ul className="space-y-1 text-sm">
               {trip.flights.map((f) => <li key={f.id}>✈ <span className="ltr">{f.flightNo}</span> {f.airline} · {f.ticketCount} تذكرة · {f.departAt?.toLocaleString("en-GB", { timeZone: "Asia/Baghdad" })}</li>)}

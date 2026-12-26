@@ -237,6 +237,7 @@ model Trip {
   infantPrice   Decimal?      @db.Decimal(14, 2) // optional: the PRICE (USD) of an infant (رضيع) of this trip
   noFoodDiscount Decimal?     @db.Decimal(14, 2) // optional: USD taken off the price of a pilgrim WITHOUT food (empty = no discount)
   sarfAmount    Decimal?      @db.Decimal(14, 2) // air trips: تصريف amount in USD, added to the due of a pilgrim who chose تصريف المعتمر
+  seatsPerBus   Int?          // optional: seats of each bus of this trip (empty = 48, or like the trip's last bus)
   noSarfAmount  Decimal?      @db.Decimal(14, 2) // air trips: USD added to the price of a pilgrim marked «لا يستحق التصريف» (empty = nothing is added)
   agentCommission Decimal?    @db.Decimal(14, 2) // fixed agent commission per non-cancelled pilgrim, USD (empty = غير محدد)
   tripHotels    TripHotel[]

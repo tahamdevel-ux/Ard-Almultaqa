@@ -20,7 +20,7 @@ async function createFromProgram(programId: string, form: FormData) {
   const trip = await db.trip.create({ data: {
     tripNo: id.tripNo, name: p.name, transportType: p.transportType, departDate: depart, returnDate: ret,
     nightsMakkah: p.nightsMakkah, nightsMadinah: p.nightsMadinah, firstCity: p.firstCity,
-    makkahHotelId: p.makkahHotelId, madinahHotelId: p.madinahHotelId, capacity: p.capacity,
+    makkahHotelId: p.makkahHotelId, madinahHotelId: p.madinahHotelId, capacity: p.capacity, seatsPerBus: p.seatsPerBus,
   } });
   for (let i = 1; i <= p.busCount; i++) await db.bus.create({ data: { tripId: trip.id, number: String(i), seatCount: p.seatsPerBus } });
   // the template creates exactly the saved buses; a land template with none still opens with bus 1

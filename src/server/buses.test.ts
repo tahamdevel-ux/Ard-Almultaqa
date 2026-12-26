@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db } from "./db";
 import { addPilgrimToTrips } from "./bookings";
-import { ensureFirstBus, moveBookingsToBus, withTripLock } from "./buses";
+import { ensureFirstBus, moveBookingsToBus, setSeatsPerBus, withTripLock } from "./buses";
 
 const D = (s: string) => new Date(s + "T00:00:00Z");
 async function wipe() {
@@ -64,6 +64,47 @@ describe("automatic bus filling", () => {
     await withTripLock(db, t.id, (tx) => ensureFirstBus(tx, t.id));
     expect(await db.bus.count({ where: { tripId: t.id } })).toBe(0);
     expect(await db.seatAssignment.count()).toBe(0);
+  });
+});
+
+describe("seats per bus of a trip", () => {
+  const user = { id: "u1", username: "a", name: "مدير", role: "ADMIN" as const };
+  const add = async (tripId: string, k: number) => { for (let i = 0; i < k; i++) await addPilgrimToTrips(db, (await pilgrim()).id, null, [tripId]); };
+  const counts = async (tripId: string) => (await db.bus.findMany({ where: { tripId }, orderBy: { number: "asc" } })).map((b) => b.seatCount);
+
+  it("decides the first bus and every bus opened later; other trips keep 48", async () => {
+    const t = await db.trip.create({ data: { name: "بري", transportType: "LAND", capacity: 100, seatsPerBus: 2 } }), other = await land();
+    await add(t.id, 3); await add(other.id, 1);
+    expect(await seatsOf(t.id)).toEqual(["1:1", "1:2", "2:1"]);
+    expect([await counts(t.id), await counts(other.id)]).toEqual([[2, 2], [48]]);
+    // without applying to the existing buses only new ones follow
+    expect(await setSeatsPerBus(user, t.id, 5, false)).toEqual({ ok: true, changed: 0, reseated: 0 });
+    await add(t.id, 2);
+    expect(await counts(t.id)).toEqual([2, 2, 5]);
+  });
+
+  it("applies to the existing general buses, not to a named one, and reseats in the same bus whoever sat beyond the new number", async () => {
+    const t = await land();
+    await add(t.id, 3);
+    const bus = await db.bus.findFirstOrThrow({ where: { tripId: t.id } });
+    await db.bus.create({ data: { tripId: t.id, number: "7", name: "باص خالد", seatCount: 14 } });
+    await db.seatAssignment.updateMany({ where: { busId: bus.id, seatNo: 1 }, data: { seatNo: 47 } });
+    expect(await setSeatsPerBus(user, t.id, 45, true)).toEqual({ ok: true, changed: 1, reseated: 1 });
+    expect(await counts(t.id)).toEqual([45, 14]);
+    expect(await seatsOf(t.id)).toEqual(["1:1", "1:2", "1:3"]);
+    expect(await db.auditLog.count({ where: { field: { in: ["seatCount", "seatsPerBus"] } } })).toBe(2);
+    expect((await setSeatsPerBus(user, t.id, null, true)).ok).toBe(true); // empty: the buses stay as they are
+    expect(await counts(t.id)).toEqual([45, 14]);
+  });
+
+  it("changes nothing when a bus holds more people, and refuses impossible numbers", async () => {
+    const t = await land();
+    await add(t.id, 3);
+    const r = await setSeatsPerBus(user, t.id, 2, true);
+    expect(r).toEqual({ ok: false, error: "باص 1 فيه 3 راكباً — انقل 1 منهم إلى باص آخر أولاً" });
+    expect(await counts(t.id)).toEqual([48]);
+    expect((await db.trip.findUniqueOrThrow({ where: { id: t.id } })).seatsPerBus).toBeNull();
+    for (const bad of [0, -1, 2.5, 101, NaN]) expect((await setSeatsPerBus(user, t.id, bad, true)).ok).toBe(false);
   });
 });
 
