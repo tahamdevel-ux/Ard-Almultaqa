@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db } from "./db";
 import { applyAccommodation } from "./accommodation";
 import { addPilgrimToTrips } from "./bookings";
-import { auditTripPrices, recalcTripPrices } from "./tripHotels";
+import { setPilgrimDiscount } from "./discounts";
+import { auditTripPrices, recalcTripPrices, saveTripHotels } from "./tripHotels";
 
 const user = { id: "u1", username: "a", name: "مدير", role: "ADMIN" as const };
 const D = (s: string) => new Date(s + "T00:00:00Z");
@@ -96,6 +97,33 @@ describe("«بدون طعام» discount of the trip", () => {
     await db.tripHotel.update({ where: { tripId_hotelId: { tripId: t.id, hotelId: h2.id } }, data: { noFoodExempt: false } });
     await recalcTripPrices(user as never, t.id);
     expect(await price(b)).toBe(475);
+  });
+
+  it("a hotel's food price is added for a pilgrim with food; without food he pays the room price with no discount; other hotels keep the trip's discount", async () => {
+    const { h, t, mk } = await setup(25);
+    const h2 = await db.hotel.create({ data: { officialName: "Makkah Two", city: "MAKKAH" } });
+    const save = (food: number | null, apply: boolean) => saveTripHotels(user, t.id, [{ hotelId: h.id, noHousingPrice: null, prices: { DOUBLE: 500 } }, { hotelId: h2.id, noHousingPrice: null, foodPrice: food, prices: { DOUBLE: 500 } }], apply);
+    expect((await save(-1, false)).ok).toBe(false);
+    expect((await save(null, false)).ok).toBe(true);
+    const a = await mk(), b = await mk(), c = await mk(), manual = await mk();
+    const price = async (id: string) => (await db.booking.findUniqueOrThrow({ where: { id } })).priceAmount;
+    await applyAccommodation(t.id, a, { makkahHotelId: h2.id, roomType: "DOUBLE", food: "1" });
+    await applyAccommodation(t.id, b, { makkahHotelId: h2.id, roomType: "DOUBLE", food: "0" });
+    await applyAccommodation(t.id, c, { makkahHotelId: h.id, roomType: "DOUBLE", food: "0" });
+    await applyAccommodation(t.id, manual, { makkahHotelId: h2.id, roomType: "DOUBLE", food: "1" });
+    await db.booking.update({ where: { id: manual }, data: { priceManual: true } });
+    expect([await price(a), await price(b), await price(c)]).toEqual([500, 475, 475]);
+    await save(40.5, false); // not applied to the existing pilgrims
+    expect([await price(a), await price(b)]).toEqual([500, 475]);
+    expect(await save(40.5, true)).toEqual({ ok: true, repriced: 2 });
+    expect([await price(a), await price(b), await price(c), await price(manual)]).toEqual([540.5, 500, 475, 500]);
+    expect(await auditTripPrices(t.id)).toMatchObject({ differs: 0, groups: [] });
+    await applyAccommodation(t.id, b, { food: "1" });
+    expect(await price(b)).toBe(540.5);
+    await setPilgrimDiscount(user, b, 10, null);
+    expect(await price(b)).toBe(530.5);
+    await applyAccommodation(t.id, b, { makkahHotelId: h.id }); // another hotel: no food price there
+    expect(await price(b)).toBe(490);
   });
 
   it("«اختيار الفندق يدوياً»: with one priced hotel a booking without a hotel is NOT given it automatically (a trip without the option still is)", async () => {

@@ -14,6 +14,7 @@ export interface PriceInput {
   noSarfAmount?: number | null;
   withFood?: boolean; // default true
   noFoodDiscount?: number | null; // the trip's optional amount taken off a pilgrim without food
+  foodPrice?: number | null; // the hotel's food price, added for a pilgrim WITH food
   ageGroup?: AgeGroup; // default adult
   childPrice?: number | null; // the trip's optional PRICE of a child (طفل): replaces the hotel's room price
   infantPrice?: number | null; // the trip's optional PRICE of an infant (رضيع): replaces the hotel's room price
@@ -23,15 +24,18 @@ export interface PriceInput {
 export type AgeGroup = "ADULT" | "CHILD" | "INFANT";
 export const AGE_LABELS: Record<AgeGroup, string> = { ADULT: "بالغ", CHILD: "طفل", INFANT: "رضيع" };
 
-interface TripDiscounts { noSarfAmount: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }
+interface TripDiscounts { foodPrice: number | null; noSarfAmount: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }
 /** The price inputs that come from the booking and the trip (food, «لا يستحق التصريف», age group, installments, the trip's amounts): spread into computePrice. */
 export function priceAdjust(b: { withFood: boolean; ageGroup: AgeGroup; installments?: boolean; sarfNotEntitled: boolean; discount: number; familyDiscount: number }, t: TripDiscounts) {
-  return { sarfNotEntitled: b.sarfNotEntitled, noSarfAmount: t.noSarfAmount, withFood: b.withFood, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true, customDiscount: round2(b.discount + b.familyDiscount) };
+  return { sarfNotEntitled: b.sarfNotEntitled, noSarfAmount: t.noSarfAmount, withFood: b.withFood, foodPrice: t.foodPrice, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true, customDiscount: round2(b.discount + b.familyDiscount) };
 }
-/** The trip as far as one hotel is concerned: a hotel exempt from the «بدون طعام» discount gets none (spread the result into priceAdjust / discountParts / totalDiscount). */
-export function tripFor<T extends { noFoodDiscount: number | null }>(t: T, th: { noFoodExempt?: boolean } | null | undefined): T {
-  return th?.noFoodExempt ? { ...t, noFoodDiscount: null } : t;
+/** The trip as far as one hotel is concerned: its food price, and no «بدون طعام» discount when it is exempt or has a food price (its room prices are then without food) (spread the result into priceAdjust / discountParts / totalDiscount). */
+export function tripFor<T extends { noFoodDiscount: number | null }>(t: T, th: { noFoodExempt?: boolean; foodPrice?: number | null } | null | undefined): T & { foodPrice: number | null } {
+  const foodPrice = (th?.foodPrice ?? 0) > 0 ? th!.foodPrice! : null;
+  return { ...t, foodPrice, noFoodDiscount: th?.noFoodExempt || foodPrice != null ? null : t.noFoodDiscount };
 }
+/** Food included in a table price: the hotel's food price for a pilgrim with food. */
+export const foodAdded = (withFood: boolean, foodPrice: number | null | undefined) => (withFood ? Math.max(0, round2(foodPrice ?? 0)) : 0);
 /** The trip's own price for this booking's age group (child / infant), or null when it has none (the hotel's room price applies). */
 export function agePriceOf(ageGroup: AgeGroup | undefined, t: { childPrice?: number | null; infantPrice?: number | null }): number | null {
   const v = ageGroup === "INFANT" ? t.infantPrice : ageGroup === "CHILD" ? t.childPrice : null;
@@ -65,16 +69,17 @@ export function discountParts(b: { withFood: boolean; ageGroup?: AgeGroup } & Ow
 }
 export const totalDiscount = (b: { withFood: boolean; ageGroup?: AgeGroup } & OwnDiscounts, t: { noFoodDiscount: number | null }) => round2(discountParts(b, t).reduce((n, p) => n + p.amount, 0));
 
-export type PriceResult = { ok: true; amount: number; sarf: number; foodDiscount: number; ageDiscount: number } | { ok: false; error: string };
+export type PriceResult = { ok: true; amount: number; sarf: number; food: number; foodDiscount: number; ageDiscount: number } | { ok: false; error: string };
 
 /**
  * Price of one pilgrim = the hotel price of his room type (or the hotel's "بدون سكن" price) + تصريف when the pilgrim pays it.
+ * plus the hotel's food price (when it has one) for a pilgrim with food,
  * minus the trip's optional «بدون طعام» discount when the pilgrim has no food. The Madinah hotel never changes the price.
  * A child / an infant with a price on the trip pays THAT price instead of the room price (ageDiscount = room price − that price, so base = amount − sarf + food + ageDiscount).
  * A pilgrim on installments (أقساط) has an account of zero.
  */
 export function computePrice(i: PriceInput): PriceResult {
-  if (i.installments) return { ok: true, amount: 0, sarf: 0, foodDiscount: 0, ageDiscount: 0 };
+  if (i.installments) return { ok: true, amount: 0, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 };
   if (!i.table) return { ok: false, error: "اختر فندق مكة المسعّر" };
   const agePrice = agePriceOf(i.ageGroup, { childPrice: i.childPrice, infantPrice: i.infantPrice });
   let base: number | undefined;
@@ -90,7 +95,8 @@ export function computePrice(i: PriceInput): PriceResult {
   }
   const sarf = Math.max(0, round2((i.sarfNotEntitled ? i.noSarfAmount : i.sarfByPilgrim ? i.sarfAmount : 0) ?? 0));
   const foodDiscount = i.withFood === false ? Math.max(0, round2(i.noFoodDiscount ?? 0)) : 0;
-  return { ok: true, amount: Math.max(0, round2(base + sarf - foodDiscount - (i.customDiscount ?? 0))), sarf, foodDiscount, ageDiscount: 0 };
+  const food = foodAdded(i.withFood !== false, i.foodPrice);
+  return { ok: true, amount: Math.max(0, round2(base + sarf + food - foodDiscount - (i.customDiscount ?? 0))), sarf, food, foodDiscount, ageDiscount: 0 };
 }
 
 /** What the booking's sarfAmount is called next to a price. */

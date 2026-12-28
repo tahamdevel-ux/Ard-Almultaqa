@@ -4,7 +4,7 @@ import type { TripActionState } from "@/app/(app)/trips/actions";
 
 type Act = (p: TripActionState, f: FormData) => Promise<TripActionState>;
 const KINDS: [string, string][] = [["SINGLE", "سنكل"], ["DOUBLE", "ثنائية"], ["TRIPLE", "ثلاثية"], ["QUAD", "رباعية"], ["QUINT", "خماسية"], ["SEXT", "سداسية"], ["SEPT", "سباعية"]];
-export type HotelRow = { hotelId: string; name: string; used: number; prices: Record<string, number>; noHousingPrice: number | null; noFoodExempt?: boolean };
+export type HotelRow = { hotelId: string; name: string; used: number; prices: Record<string, number>; noHousingPrice: number | null; noFoodExempt?: boolean; foodPrice?: number | null };
 
 function Status({ st }: { st: TripActionState }) {
   return <>{st.error && <p role="alert" className="text-xs font-bold text-red-700">{st.error}</p>}{st.ok && <p role="status" className="text-xs font-bold text-emerald-800">تم الحفظ{st.warning ? ` — ${st.warning}` : ""}</p>}</>;
@@ -16,6 +16,7 @@ export function HotelPricesForm({ action, rows, candidates }: { action: Act; row
   const free = candidates.filter((c) => !rows.some((r) => r.hotelId === c.id));
   const cells = (key: string, r?: HotelRow) => (
     <>
+      <td className="td"><input aria-label="سعر الطعام" name={`${key}_FOOD`} type="number" min={0} step="0.01" defaultValue={r?.foodPrice ?? ""} className="input w-24 bg-gold-light" dir="ltr" title="يُضاف إلى سعر كل معتمر «مع طعام» في هذا الفندق" /></td>
       {KINDS.map(([k, l]) => <td key={k} className="td"><input aria-label={l} name={`${key}_${k}`} type="number" min={0} step="0.01" defaultValue={r?.prices[k] ?? ""} className="input w-24" dir="ltr" /></td>)}
       <td className="td"><input aria-label="بدون سكن" name={`${key}_NOHOUSING`} type="number" min={0} step="0.01" defaultValue={r?.noHousingPrice ?? ""} className="input w-24" dir="ltr" /></td>
     </>
@@ -23,7 +24,7 @@ export function HotelPricesForm({ action, rows, candidates }: { action: Act; row
   return (
     <form action={fa} className="space-y-2">
       <div className="overflow-x-auto"><table className="w-full">
-        <thead><tr><th className="th">فندق مكة</th>{KINDS.map(([k, l]) => <th key={k} className="th">{l}</th>)}<th className="th">بدون سكن</th><th className="th">حذف</th></tr></thead>
+        <thead><tr><th className="th">فندق مكة</th><th className="th">سعر الطعام</th>{KINDS.map(([k, l]) => <th key={k} className="th">{l}</th>)}<th className="th">بدون سكن</th><th className="th">حذف</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.hotelId}><td className="td font-bold">{r.name}{r.used > 0 && <span className="chip chip-gray mr-1">{r.used} معتمر</span>}</td>{cells(`h_${r.hotelId}`, r)}
@@ -39,11 +40,12 @@ export function HotelPricesForm({ action, rows, candidates }: { action: Act; row
       <button className="btn" disabled={pending}>حفظ الأسعار</button>
       <Status st={st} />
       <p className="text-xs text-brand-mid">الأسعار بالدولار. فندق المدينة ثابت للرحلة ولا يؤثر على السعر. نوع الغرفة (ثنائية/ثلاثية…) ينطبق على مكة والمدينة معاً. اترك الخانة فارغة إذا لم يكن النوع متاحاً.</p>
+      <p className="text-xs text-brand-mid"><b>سعر الطعام</b> اختياري: يُضاف إلى سعر كل معتمر «مع طعام» في هذا الفندق، فاكتب أسعار الغرف بدون طعام. الفندق الذي له سعر طعام لا يُطبَّق عليه «خصم من لا يأخذ طعاماً».</p>
     </form>
   );
 }
 
-export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { hotels?: { hotelId: string; name: string; exempt?: boolean }[]; action: Act; air: boolean; values: { pickHotelManually?: boolean; foodDefault: boolean; sarfAmount: number | null; noSarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
+export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { hotels?: { hotelId: string; name: string; exempt?: boolean; foodPrice?: number | null }[]; action: Act; air: boolean; values: { pickHotelManually?: boolean; foodDefault: boolean; sarfAmount: number | null; noSarfAmount: number | null; agentCommission: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }; agents: { id: string; name: string; amount: number | null }[] }) {
   const [st, fa, pending] = useActionState(action, {} as TripActionState);
   return (
     <form action={fa} className="space-y-2">
@@ -60,7 +62,7 @@ export function TripExtrasForm({ action, air, values, agents, hotels = [] }: { h
         {hotels.length > 0 && (
           <fieldset className="rounded-lg border border-line px-3 py-2">
             <legend className="px-1 text-xs font-bold text-brand-mid">فنادق مستثناة من خصم الطعام (بدون طعام فيها = بلا خصم)</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">{hotels.map((h) => <label key={h.hotelId} className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="noFoodExempt" value={h.hotelId} defaultChecked={!!h.exempt} className="h-4 w-4" />{h.name}</label>)}</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">{hotels.map((h) => <label key={h.hotelId} className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="noFoodExempt" value={h.hotelId} defaultChecked={!!h.exempt} className="h-4 w-4" />{h.name}{h.foodPrice ? <span className="text-xs text-brand-mid">(له سعر طعام: بلا خصم)</span> : null}</label>)}</div>
           </fieldset>
         )}
         <div><label className="label" htmlFor="childPrice">سعر الطفل (دولار) — اختياري</label>

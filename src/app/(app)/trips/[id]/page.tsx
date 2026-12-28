@@ -78,8 +78,8 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   const money = can(user.role, "payments.view"), pw = can(user.role, "prices.write") && !archived;
   const seeNotes = can(user.role, "pilgrims.health");
   const tripHotels = await loadTripHotels(trip.id);
-  const hotelRows: HotelRow[] = await Promise.all(tripHotels.map(async (h) => ({ hotelId: h.hotelId, name: hotelName(h.hotel), used: await db.booking.count({ where: { tripHotelId: h.id, deletedAt: null } }), prices: Object.fromEntries(h.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: h.noHousingPrice, noFoodExempt: h.noFoodExempt })));
-  const priceTables = Object.fromEntries(hotelRows.map((r) => [r.hotelId, { prices: r.prices, noHousing: r.noHousingPrice, noFoodExempt: r.noFoodExempt }]));
+  const hotelRows: HotelRow[] = await Promise.all(tripHotels.map(async (h) => ({ hotelId: h.hotelId, name: hotelName(h.hotel), used: await db.booking.count({ where: { tripHotelId: h.id, deletedAt: null } }), prices: Object.fromEntries(h.prices.map((p) => [p.roomType, p.amount])), noHousingPrice: h.noHousingPrice, noFoodExempt: h.noFoodExempt, foodPrice: h.foodPrice })));
+  const priceTables = Object.fromEntries(hotelRows.map((r) => [r.hotelId, { prices: r.prices, noHousing: r.noHousingPrice, noFoodExempt: r.noFoodExempt, foodPrice: r.foodPrice }]));
   const priceAudit = money ? await auditTripPrices(trip.id) : { total: 0, noPrice: 0, differs: 0, manual: 0, groups: [], duplicateHotels: [], badPayments: 0, paymentsOnInactive: 0 };
   const allAgents = money && pw ? await db.agent.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
   const agentOverrides = new Map((await db.tripAgentCommission.findMany({ where: { tripId: trip.id } })).map((c) => [c.agentId, c.amount]));
@@ -386,14 +386,14 @@ export default async function TripPage({ params, searchParams }: { params: Promi
           <h2 className="font-bold">فنادق مكة والأسعار (بالدولار)</h2>
           {pw && <MergeHotelRows action={mergeHotelRows.bind(null, trip.id)} rows={hotelRows.map((r, i) => ({ hotelId: r.hotelId, rowId: tripHotels[i].id, name: r.name, used: r.used }))} />}
           {pw ? <HotelPricesForm action={saveHotelPrices.bind(null, trip.id)} rows={hotelRows} candidates={hotels.filter((h) => h.city === "MAKKAH").map((h) => ({ id: h.id, name: hotelName(h) }))} />
-            : <ul className="text-sm">{hotelRows.map((r) => <li key={r.hotelId}><b>{r.name}</b>: {Object.entries(r.prices).map(([k, v]) => `${ROOM_TYPE_LABELS[k as keyof typeof ROOM_TYPE_LABELS]} ${v}`).join(" · ")}{r.noHousingPrice != null ? ` · بدون سكن ${r.noHousingPrice}` : ""}</li>)}{hotelRows.length === 0 && <li>غير محددة</li>}</ul>}
+            : <ul className="text-sm">{hotelRows.map((r) => <li key={r.hotelId}><b>{r.name}</b>: {Object.entries(r.prices).map(([k, v]) => `${ROOM_TYPE_LABELS[k as keyof typeof ROOM_TYPE_LABELS]} ${v}`).join(" · ")}{r.noHousingPrice != null ? ` · بدون سكن ${r.noHousingPrice}` : ""}{r.foodPrice ? ` · الطعام +${r.foodPrice}` : ""}</li>)}{hotelRows.length === 0 && <li>غير محددة</li>}</ul>}
         </section>
       )}
       {money && pw && (
         <section className="card space-y-2">
           <h2 className="font-bold">الطعام والتصريف وعمولة الوكيل</h2>
           <TripExtrasForm action={saveTripExtras.bind(null, trip.id)} air={trip.transportType === "AIR"} values={{ pickHotelManually: trip.pickHotelManually, foodDefault: trip.foodDefault, sarfAmount: trip.sarfAmount, noSarfAmount: trip.noSarfAmount, agentCommission: trip.agentCommission, noFoodDiscount: trip.noFoodDiscount, childPrice: trip.childPrice, infantPrice: trip.infantPrice }}
-            agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} hotels={hotelRows.map((r) => ({ hotelId: r.hotelId, name: r.name, exempt: r.noFoodExempt }))} />
+            agents={allAgents.map((a) => ({ id: a.id, name: a.name, amount: agentOverrides.get(a.id) ?? null }))} hotels={hotelRows.map((r) => ({ hotelId: r.hotelId, name: r.name, exempt: r.noFoodExempt, foodPrice: r.foodPrice }))} />
         </section>
       )}
 

@@ -3,9 +3,9 @@ import { computePrice, customDiscountParts, spreadDiscount, discountParts, noHou
 
 const table = { prices: { DOUBLE: 500, TRIPLE: 450 }, noHousingPrice: 300 };
 describe("computePrice", () => {
-  it("room price of the hotel", () => expect(computePrice({ table, roomType: "DOUBLE", noHousing: false, sarfByPilgrim: false, sarfAmount: 50 })).toEqual({ ok: true, amount: 500, sarf: 0, foodDiscount: 0, ageDiscount: 0 }));
-  it("adds sarf only when the pilgrim pays it", () => expect(computePrice({ table, roomType: "TRIPLE", noHousing: false, sarfByPilgrim: true, sarfAmount: 50 })).toEqual({ ok: true, amount: 500, sarf: 50, foodDiscount: 0, ageDiscount: 0 }));
-  it("no-housing price ignores room type", () => expect(computePrice({ table, roomType: null, noHousing: true, sarfByPilgrim: false, sarfAmount: null })).toEqual({ ok: true, amount: 300, sarf: 0, foodDiscount: 0, ageDiscount: 0 }));
+  it("room price of the hotel", () => expect(computePrice({ table, roomType: "DOUBLE", noHousing: false, sarfByPilgrim: false, sarfAmount: 50 })).toEqual({ ok: true, amount: 500, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 }));
+  it("adds sarf only when the pilgrim pays it", () => expect(computePrice({ table, roomType: "TRIPLE", noHousing: false, sarfByPilgrim: true, sarfAmount: 50 })).toEqual({ ok: true, amount: 500, sarf: 50, food: 0, foodDiscount: 0, ageDiscount: 0 }));
+  it("no-housing price ignores room type", () => expect(computePrice({ table, roomType: null, noHousing: true, sarfByPilgrim: false, sarfAmount: null })).toEqual({ ok: true, amount: 300, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 }));
   it("errors", () => {
     expect(computePrice({ table: null, roomType: "DOUBLE", noHousing: false, sarfByPilgrim: false, sarfAmount: null }).ok).toBe(false);
     expect(computePrice({ table, roomType: "QUAD", noHousing: false, sarfByPilgrim: false, sarfAmount: null }).ok).toBe(false);
@@ -16,10 +16,10 @@ describe("computePrice", () => {
 describe("no-food discount", () => {
   it("is taken off only when the pilgrim has no food, and only when the trip sets it", () => {
     const base = { table, roomType: "DOUBLE" as const, noHousing: false, sarfByPilgrim: false, sarfAmount: null };
-    expect(computePrice({ ...base, withFood: false, noFoodDiscount: 25 })).toEqual({ ok: true, amount: 475, sarf: 0, foodDiscount: 25, ageDiscount: 0 });
-    expect(computePrice({ ...base, withFood: true, noFoodDiscount: 25 })).toEqual({ ok: true, amount: 500, sarf: 0, foodDiscount: 0, ageDiscount: 0 });
-    expect(computePrice({ ...base, withFood: false, noFoodDiscount: null })).toEqual({ ok: true, amount: 500, sarf: 0, foodDiscount: 0, ageDiscount: 0 });
-    expect(computePrice({ ...base })).toEqual({ ok: true, amount: 500, sarf: 0, foodDiscount: 0, ageDiscount: 0 }); // food unknown = with food
+    expect(computePrice({ ...base, withFood: false, noFoodDiscount: 25 })).toEqual({ ok: true, amount: 475, sarf: 0, food: 0, foodDiscount: 25, ageDiscount: 0 });
+    expect(computePrice({ ...base, withFood: true, noFoodDiscount: 25 })).toEqual({ ok: true, amount: 500, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 });
+    expect(computePrice({ ...base, withFood: false, noFoodDiscount: null })).toEqual({ ok: true, amount: 500, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 });
+    expect(computePrice({ ...base })).toEqual({ ok: true, amount: 500, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 }); // food unknown = with food
   });
   it("works with sarf and no-housing, with cents, and never goes below zero", () => {
     expect(computePrice({ table, roomType: "TRIPLE", noHousing: false, sarfByPilgrim: true, sarfAmount: 50, withFood: false, noFoodDiscount: 12.5 })).toMatchObject({ amount: 487.5, sarf: 50, foodDiscount: 12.5, ageDiscount: 0 });
@@ -43,7 +43,7 @@ describe("child and infant prices", () => {
     expect(computePrice({ ...base, sarfByPilgrim: true, sarfAmount: 50, ageGroup: "CHILD", childPrice: 300 })).toMatchObject({ amount: 350, sarf: 50 });
   });
   it("installments (أقساط): the account is zero whatever the room, age or sarf", () => {
-    expect(computePrice({ ...base, installments: true })).toEqual({ ok: true, amount: 0, sarf: 0, foodDiscount: 0, ageDiscount: 0 });
+    expect(computePrice({ ...base, installments: true })).toEqual({ ok: true, amount: 0, sarf: 0, food: 0, foodDiscount: 0, ageDiscount: 0 });
     expect(computePrice({ ...base, installments: true, sarfByPilgrim: true, sarfAmount: 50, ageGroup: "CHILD", childPrice: 300 })).toMatchObject({ amount: 0, sarf: 0 });
     expect(computePrice({ ...base, installments: false })).toMatchObject({ amount: 500 });
   });

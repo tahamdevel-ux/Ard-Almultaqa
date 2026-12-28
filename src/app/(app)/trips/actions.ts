@@ -395,7 +395,9 @@ export async function saveHotelPrices(tripId: string, _p: TripActionState, f: Fo
       for (const k of KINDS) { const v = num(s(f, `${key}_${k}`)); if (v != null) { if (Number.isNaN(v)) return null; prices[k] = v; } }
       const nh = num(s(f, `${key}_NOHOUSING`));
       if (nh != null && Number.isNaN(nh)) return null;
-      return { prices, noHousingPrice: nh };
+      const food = num(s(f, `${key}_FOOD`));
+      if (food != null && Number.isNaN(food)) return null;
+      return { prices, noHousingPrice: nh, foodPrice: food };
     };
     for (const e of existing) {
       if (s(f, `h_${e.hotelId}_remove`)) continue;

@@ -4,7 +4,7 @@ import { db, type DbTx } from "./db";
 import type { SessionUser } from "./auth";
 import { auditChanges } from "./audit";
 import { creditedValue } from "@/domain/money";
-import { computePrice, noHousingError, type RoomKind, priceAdjust, totalDiscount, agePriceOf, tripFor } from "@/domain/pricing";
+import { computePrice, noHousingError, type RoomKind, priceAdjust, totalDiscount, agePriceOf, tripFor, foodAdded } from "@/domain/pricing";
 import { isMoney, paidTotal, round2 } from "@/domain/money";
 
 type Tx = DbTx;
@@ -20,7 +20,7 @@ export async function loadTripHotels(tripId: string, client: Tx | typeof db = db
   return client.tripHotel.findMany({ where: { tripId }, include: { hotel: true, prices: true }, orderBy: { hotel: { officialName: "asc" } } });
 }
 
-export interface TripHotelInput { hotelId: string; noHousingPrice: number | null; prices: Partial<Record<RoomKind, number>> }
+export interface TripHotelInput { hotelId: string; noHousingPrice: number | null; foodPrice?: number | null; prices: Partial<Record<RoomKind, number>> }
 
 /** Replaces the trip's priced Makkah hotels. A hotel with bookings on it can't be removed. Optionally re-prices existing bookings. */
 export async function saveTripHotels(user: SessionUser, tripId: string, input: TripHotelInput[], applyToExisting: boolean): Promise<{ ok: true; repriced: number } | { ok: false; error: string }> {
@@ -30,7 +30,7 @@ export async function saveTripHotels(user: SessionUser, tripId: string, input: T
   const seen = new Set<string>();
   for (const h of names) { const n = normName(h); if (seen.has(n)) return { ok: false, error: `الفندق «${h.localName ?? h.officialName}» مكرر في الجدول — لا يمكن أن يكون لنفس الفندق سعران` }; seen.add(n); }
   for (const i of input) {
-    if (i.noHousingPrice != null && (!isMoney(i.noHousingPrice) || i.noHousingPrice < 0)) return { ok: false, error: "سعر غير صحيح" };
+    for (const v of [i.noHousingPrice, i.foodPrice]) if (v != null && (!isMoney(v) || v < 0)) return { ok: false, error: "سعر غير صحيح" };
     for (const v of Object.values(i.prices)) if (!isMoney(v) || (v as number) < 0) return { ok: false, error: "سعر غير صحيح" };
   }
   return db.$transaction(async (tx) => {
@@ -42,14 +42,14 @@ export async function saveTripHotels(user: SessionUser, tripId: string, input: T
       await tx.tripHotel.delete({ where: { id: old.id } });
     }
     for (const i of input) {
-      const th = await tx.tripHotel.upsert({ where: { tripId_hotelId: { tripId, hotelId: i.hotelId } }, create: { tripId, hotelId: i.hotelId, noHousingPrice: i.noHousingPrice }, update: { noHousingPrice: i.noHousingPrice } });
+      const th = await tx.tripHotel.upsert({ where: { tripId_hotelId: { tripId, hotelId: i.hotelId } }, create: { tripId, hotelId: i.hotelId, noHousingPrice: i.noHousingPrice, foodPrice: i.foodPrice }, update: { noHousingPrice: i.noHousingPrice, foodPrice: i.foodPrice } });
       for (const k of ROOM_KINDS) {
         const v = i.prices[k];
         if (v == null) await tx.tripHotelPrice.deleteMany({ where: { tripHotelId: th.id, roomType: k } });
         else await tx.tripHotelPrice.upsert({ where: { tripHotelId_roomType: { tripHotelId: th.id, roomType: k } }, create: { tripHotelId: th.id, roomType: k, amount: v }, update: { amount: v } });
       }
     }
-    await tx.auditLog.create({ data: { userId: user.id, userName: user.name, entity: "TripHotels", entityId: tripId, field: "prices", oldValue: JSON.stringify(before.map((h) => ({ hotelId: h.hotelId, noHousing: h.noHousingPrice, prices: Object.fromEntries(h.prices.map((p) => [p.roomType, p.amount])) }))), newValue: JSON.stringify({ hotels: input, applyToExisting }) } });
+    await tx.auditLog.create({ data: { userId: user.id, userName: user.name, entity: "TripHotels", entityId: tripId, field: "prices", oldValue: JSON.stringify(before.map((h) => ({ hotelId: h.hotelId, noHousing: h.noHousingPrice, food: h.foodPrice, prices: Object.fromEntries(h.prices.map((p) => [p.roomType, p.amount])) }))), newValue: JSON.stringify({ hotels: input, applyToExisting }) } });
     let repriced = 0;
     if (applyToExisting) {
       const bookings = await tx.booking.findMany({ where: { tripId, status: "ACTIVE", deletedAt: null, tripHotelId: { not: null } }, include: { payments: { select: { id: true } } } });
@@ -117,7 +117,7 @@ export async function auditTripPrices(tripId: string): Promise<PriceAudit> {
     if (th && atRoomPrice) {
       const key = `${normName(th.hotel)}|${b.noHousing ? "NOHOUSING" : b.roomType ?? "-"}`;
       const g = groups.get(key) ?? { hotel: th.hotel.localName ?? th.hotel.officialName, roomType: b.noHousing ? "NOHOUSING" : b.roomType ?? "-", entries: [] };
-      const base = round2(b.priceAmount - b.sarfAmount + totalDiscount(b, tripFor(trip, th))); // تصريف and the no-food discount are not part of the room price (rounded: 512.49 - 12.5 must equal 499.99)
+      const base = round2(b.priceAmount - b.sarfAmount - (b.priceManual ? 0 : foodAdded(b.withFood, th.foodPrice)) + totalDiscount(b, tripFor(trip, th))); // تصريف, the hotel's food and the discounts are not part of the room price (rounded: 512.49 - 12.5 must equal 499.99)
       const e = g.entries.find((x) => x.base === base && x.manual === b.priceManual);
       if (e) e.count++; else g.entries.push({ base, count: 1, manual: b.priceManual });
       groups.set(key, g);
