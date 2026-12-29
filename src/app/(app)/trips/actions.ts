@@ -13,7 +13,7 @@ import { addPilgrimToTrips, overlapWarnings } from "@/server/bookings";
 import { busRoleConflict, DEFAULT_SEATS, MAX_SEATS, moveBookingsToBus, setSeatsPerBus } from "@/server/buses";
 import { freeOfficeBeds, gatherGroupInOfficeRooms } from "@/officeRooms/service";
 import { applyAccommodation, accommodationFromForm, type Accommodation } from "@/server/accommodation";
-import { setTransport } from "@/server/transport";
+import { setTransport, setTripTransportType, type TripTypeChange } from "@/server/transport";
 import { mergeTripHotels, recalcTripPrices, saveTripHotels, type TripHotelInput } from "@/server/tripHotels";
 import { fullNameAr } from "@/server/pilgrims";
 import { getSetting } from "@/server/settings";
@@ -301,7 +301,13 @@ export async function savePilgrimNote(tripId: string, bookingId: string, _p: Tri
 
 const TRIP_AUDITED = ["archivedAt", "tripNo", "name", "departDate", "returnDate", "capacity", "supervisorId", "status", "nightsMakkah", "nightsMadinah"] as const;
 
-/** Full edit of a trip (from the trips list). The transport type is fixed once the trip exists. */
+/** What changing the trip type did, for the person who saved. */
+const typeChangeText = (c: TripTypeChange) => [
+  c.seated ? `${c.seated} معتمر أخذ مقعداً في الباصات` : "", c.unseated ? `${c.unseated} مقعد باص أُفرغ` : "", c.repriced ? `${c.repriced} سعر تغيّر بمبلغ التصريف` : "",
+  c.notRepriced ? `⚠ ${c.notRepriced} معتمر دفع أكثر من سعره بعد حذف التصريف فلم يتغيّر سعره — راجعه` : "", c.roleClashes.length ? `⚠ راجع الأدوار: ${c.roleClashes.join("، ")}` : "",
+].filter(Boolean).join("، ");
+
+/** Full edit of a trip (from the trips list), its transport type included. */
 export async function updateTrip(tripId: string, _p: TripActionState, f: FormData): Promise<TripActionState> {
   return guarded("trips.write", async (u) => {
     if (await isArchived(tripId)) return { error: ARCHIVED_MSG };
@@ -310,6 +316,8 @@ export async function updateTrip(tripId: string, _p: TripActionState, f: FormDat
     if (!s(f, "name")) return { error: "اسم الرحلة مطلوب" };
     if (id.tripNo && (await db.trip.findFirst({ where: { tripNo: id.tripNo, NOT: { id: tripId } } }))) return { error: "رقم الرحلة مستخدم" };
     const status = ["OPEN", "FULL", "TRAVELLING", "RETURNED", "CANCELLED"].includes(s(f, "status")) ? (s(f, "status") as "OPEN") : "OPEN";
+    const type = s(f, "transportType");
+    let note = "";
     try {
       await db.$transaction(async (tx) => {
         const before = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
@@ -319,13 +327,14 @@ export async function updateTrip(tripId: string, _p: TripActionState, f: FormDat
           nightsMakkah: Math.max(0, +s(f, "nightsMakkah") || 0), nightsMadinah: Math.max(0, +s(f, "nightsMadinah") || 0),
         } });
         await auditChanges(tx, u, "Trip", tripId, before, after, TRIP_AUDITED);
-      });
+        if ((type === "LAND" || type === "AIR") && type !== before.transportType) note = typeChangeText(await setTripTransportType(tx, u, tripId, type)) || "تغيّر نوع الرحلة";
+      }, { timeout: 60_000 }); // a big trip gets a bus seat per pilgrim
     } catch (e) {
       if ((e as { code?: string }).code === "P2002") return { error: "رقم الرحلة مستخدم" };
       throw e;
     }
     touch(tripId); revalidatePath("/trips");
-    return { ok: true };
+    return { ok: true, warning: note || undefined };
   });
 }
 
@@ -426,7 +435,7 @@ export async function saveTripExtras(tripId: string, _p: TripActionState, f: For
     for (const a of agents) { const v = num(s(f, `ag_${a.id}`)); if (v != null && !Number.isNaN(v) && v >= 0 && !isMoney(v)) return { error: "المبلغ غير صحيح (حتى خانتين عشريتين)" }; }
     await db.$transaction(async (tx) => {
       const before = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
-      const after = await tx.trip.update({ where: { id: tripId }, data: { pickHotelManually: s(f, "pickHotelManually") === "1", foodDefault: s(f, "foodDefault") === "1", sarfAmount: sarf, noSarfAmount: noSarf, agentCommission: comm, noFoodDiscount: noFood, childPrice: childD, infantPrice: infantD } });
+      const after = await tx.trip.update({ where: { id: tripId }, data: { pickHotelManually: s(f, "pickHotelManually") === "1", foodDefault: s(f, "foodDefault") === "1", sarfAmount: f.has("sarfAmount") ? sarf : undefined, noSarfAmount: f.has("noSarfAmount") ? noSarf : undefined, /* not on a land trip's form: kept */ agentCommission: comm, noFoodDiscount: noFood, childPrice: childD, infantPrice: infantD } });
       await auditChanges(tx, u, "Trip", tripId, before, after, ["pickHotelManually", "foodDefault", "sarfAmount", "noSarfAmount", "agentCommission", "noFoodDiscount", "childPrice", "infantPrice"] as never);
       // hotels of this trip exempt from the no-food discount (the checked ones)
       const exempt = new Set(f.getAll("noFoodExempt").map(String));

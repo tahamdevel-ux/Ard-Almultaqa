@@ -24,10 +24,12 @@ export interface PriceInput {
 export type AgeGroup = "ADULT" | "CHILD" | "INFANT";
 export const AGE_LABELS: Record<AgeGroup, string> = { ADULT: "بالغ", CHILD: "طفل", INFANT: "رضيع" };
 
-interface TripDiscounts { foodPrice: number | null; noSarfAmount: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }
+interface TripDiscounts { transportType: "LAND" | "AIR"; foodPrice: number | null; noSarfAmount: number | null; noFoodDiscount: number | null; childPrice: number | null; infantPrice: number | null }
 /** The price inputs that come from the booking and the trip (food, «لا يستحق التصريف», age group, installments, the trip's amounts): spread into computePrice. */
 export function priceAdjust(b: { withFood: boolean; ageGroup: AgeGroup; installments?: boolean; sarfNotEntitled: boolean; discount: number; familyDiscount: number }, t: TripDiscounts) {
-  return { sarfNotEntitled: b.sarfNotEntitled, noSarfAmount: t.noSarfAmount, withFood: b.withFood, foodPrice: t.foodPrice, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true, customDiscount: round2(b.discount + b.familyDiscount) };
+  // تصريف belongs to air trips: a trip changed to land keeps each pilgrim's choice but charges nothing for it
+  const sarf = t.transportType === "LAND" ? { sarfByPilgrim: false, sarfNotEntitled: false } : { sarfNotEntitled: b.sarfNotEntitled };
+  return { ...sarf, noSarfAmount: t.noSarfAmount, withFood: b.withFood, foodPrice: t.foodPrice, noFoodDiscount: t.noFoodDiscount, ageGroup: b.ageGroup, childPrice: t.childPrice, infantPrice: t.infantPrice, installments: b.installments === true, customDiscount: round2(b.discount + b.familyDiscount) };
 }
 /** The trip as far as one hotel is concerned: its food price, and no «بدون طعام» discount when it is exempt or has a food price (its room prices are then without food) (spread the result into priceAdjust / discountParts / totalDiscount). */
 export function tripFor<T extends { noFoodDiscount: number | null }>(t: T, th: { noFoodExempt?: boolean; foodPrice?: number | null } | null | undefined): T & { foodPrice: number | null } {
